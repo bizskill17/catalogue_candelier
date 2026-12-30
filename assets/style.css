@@ -46,3 +46,4 @@ td.acts>*{vertical-align:middle}td.acts>.icon{display:inline-grid}
 @media(pointer:coarse){#pending :is(input[name=name],select){height:40px;font-size:16px}#pending .icon{height:40px}}
 .bar.slim{padding:6px 12px;gap:6px 18px;margin-bottom:12px}.bar h1{margin:0;font-size:18px}.bar h1 small{font-size:14px}.bar.slim .all,.bar.slim output{font-size:14px}.bar .icon{width:36px;height:32px;border-radius:6px}.bar .icon svg{width:18px;height:18px}.bar .do{gap:6px}.bar .problem:empty{display:none}
 @media(pointer:coarse){.bar .icon{width:44px;height:40px}}
+.bar .back{margin-right:-8px}
