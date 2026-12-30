@@ -17,7 +17,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Chandelier Image Downloader")]
 [assembly: AssemblyProduct("Chandelier Image Downloader")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.5", FrameworkDisplayName = ".NET Framework 4.5")]
 
 static class Config
@@ -31,7 +31,8 @@ static class Config
     public const int RunSeconds = 30 * 60;                 // stops by itself after this
     public const int GapSeconds = 15 * 60;                 // then Start stays off for this long
 #endif
-    public const int MinWidth = 400, MinHeight = 400;      // smaller images are skipped
+    public const int MinLong = 1920, MinShort = 1080;      // Full HD or better, wide or tall; smaller images are skipped
+    public static bool BigEnough(int w, int h) { return Math.Max(w, h) >= MinLong && Math.Min(w, h) >= MinShort; }
     public const int MaxBytes = 30 * 1024 * 1024;
     public const int PagesPerSearch = 5;                   // result pages looked at per search, per source
     public const int MaxPage = 25;                         // then start again from the first page
@@ -104,7 +105,7 @@ class Store
     }
 }
 
-class SaveResult { public string Path, Source; public DateTime Time; }
+class SaveResult { public string Path, Source, Size; public DateTime Time; }
 
 /// One search: finds and saves at most one new image. Runs on a background thread.
 class Engine
@@ -139,7 +140,7 @@ class Engine
         else if (!anyResults)
             message = "No pictures found for these search words.";
         else
-            message = "Unable to download a new picture this time.";
+            message = "No new Full HD picture found this time.";
         return null;
     }
 
@@ -164,7 +165,7 @@ class Engine
     {
         available = false;
         downloads = 0;
-        string key = source + "|" + words.ToLowerInvariant();
+        string key = source + "|HD|" + words.ToLowerInvariant();
         int page = store.GetPage(key);
         HashSet<string> seen = new HashSet<string>();
         for (int i = 0; i < Config.PagesPerSearch; i++)
@@ -203,7 +204,7 @@ class Engine
     static List<string> Bing(string words, int page)
     {
         string html = Encoding.UTF8.GetString(Get("https://www.bing.com/images/async?q=" + Uri.EscapeDataString(words)
-            + "&first=" + (page * 35 + 1) + "&count=35&mmasync=1", "text/html"));
+            + "&first=" + (page * 35 + 1) + "&count=35&mmasync=1&qft=" + Uri.EscapeDataString("+filterui:imagesize-custom_" + Config.MinLong + "_" + Config.MinShort), "text/html"));
         List<string> links = new List<string>();
         foreach (Match m in Regex.Matches(html, "murl&quot;:&quot;(.+?)&quot;"))
             AddLink(links, WebUtility.HtmlDecode(m.Groups[1].Value));
@@ -219,7 +220,7 @@ class Engine
         {
             int h, w;
             if (!int.TryParse(m.Groups[2].Value, out h) || !int.TryParse(m.Groups[3].Value, out w)) continue;
-            if (m.Groups[1].Value.Contains("gstatic.com") || w < Config.MinWidth || h < Config.MinHeight) continue;
+            if (m.Groups[1].Value.Contains("gstatic.com") || !Config.BigEnough(w, h)) continue;
             AddLink(links, m.Groups[1].Value);
         }
         return links;
@@ -252,7 +253,8 @@ class Engine
             throw;
         }
 
-        string ext = data == null ? null : Inspect(data);
+        string size = "";
+        string ext = data == null ? null : Inspect(data, out size);
         if (ext == null) { store.AddUrl(url); return null; }
 
         string hash;
@@ -274,18 +276,20 @@ class Engine
         }
         store.AddHash(hash);
         store.AddUrl(url);
-        return new SaveResult { Path = path, Time = now };
+        return new SaveResult { Path = path, Time = now, Size = size };
     }
 
     /// File extension if the data is a complete, readable, large enough image; otherwise null.
-    static string Inspect(byte[] data)
+    static string Inspect(byte[] data, out string size)
     {
+        size = "";
         try
         {
             using (MemoryStream ms = new MemoryStream(data))
             using (Image img = Image.FromStream(ms, false, true))
             {
-                if (img.Width < Config.MinWidth || img.Height < Config.MinHeight) return null;
+                if (!Config.BigEnough(img.Width, img.Height)) return null;
+                size = img.Width + " x " + img.Height;
                 using (Bitmap test = new Bitmap(32, 32))
                 using (Graphics g = Graphics.FromImage(test)) g.DrawImage(img, 0, 0, 32, 32);   // forces a full decode
                 Guid f = img.RawFormat.Guid;
@@ -502,7 +506,7 @@ class MainForm : Form
         if (r != null)
         {
             total.Text = store.Hashes.Count.ToString();
-            last.Text = Path.GetFileName(r.Path) + Environment.NewLine + r.Time.ToString("dd MMM yyyy, hh:mm:ss tt");
+            last.Text = Path.GetFileName(r.Path) + Environment.NewLine + r.Time.ToString("dd MMM yyyy, hh:mm:ss tt") + Environment.NewLine + r.Size + " pixels";
             ShowThumb(r.Path);
         }
         if (mine != session) return;
