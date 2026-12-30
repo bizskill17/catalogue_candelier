@@ -15,7 +15,7 @@ else {
     if (!$file) { $file = DATA_DIR . '/' . $p['file_path']; $mime = $p['mime']; }
 }
 if (!is_file($file)) fail(404, 'No such picture.');
-header('Cache-Control: private, max-age=' . (isset($_GET['logo']) ? 0 : 604800));
+header('Cache-Control: private, max-age=' . (isset($_GET['logo']) && !isset($_GET['v']) ? 0 : 604800));
 header('Content-Type: ' . $mime);
 if (isset($p, $_GET['download'])) {
     $as = trim(preg_replace('/[^A-Za-z0-9_-]+/', ' ', (string)$p['name']));

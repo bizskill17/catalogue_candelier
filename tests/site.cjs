@@ -67,6 +67,7 @@ const U='http://127.0.0.1:8090/',pics=process.env.PICS,SHOT=process.env.SHOT,sql
  // many wrong tries: blocked, also with the right password
  for(let i=0;i<10;i++){await V.fill('[name=username]','bizskill');await V.fill('[name=pw]','nope-nope');await V.click('button');}await V.fill('[name=pw]','Test-pass-1');await V.click('button');assert((await flash(V)).includes('Too many'));
  // phone
+ await A.goto(U);assert.equal(await A.textContent('.brand span'),'Test Lights');assert(await A.locator('.brand .firm').evaluate(i=>i.complete&&i.naturalWidth>0),'header logo');await shot(A,'11-header');
  await A.setViewportSize({width:390,height:800});for(const x of['pending','categories','category-master','users','company','settings']){await A.goto(U+'index.php?page='+x);assert(await A.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),x);}await A.goto(U);await A.waitForTimeout(400);await shot(A,'10-phone');
  await A.click('text=Log out');assert(A.url().includes('page=login'));await A.goto(U+'index.php?page=users');assert(A.url().includes('page=login'));
  console.log('Catalogue site: all checks passed');

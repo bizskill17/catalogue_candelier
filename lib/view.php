@@ -9,7 +9,8 @@ function top(string $title, string $page = ''): void
     if ($me) {
         $n = pendingCount();
         $items = ['pending' => 'Pending', 'categories' => 'Category Wise'] + (admin() ? ['category-master' => 'Category Master', 'users' => 'User Master', 'company' => 'Company Master', 'settings' => 'Settings'] : []);
-        echo '<header><a class="brand" href="' . e(url('pending')) . '"><img src="assets/icon.svg" alt="" width="28" height="28">Chandelier Catalogue</a><nav>';
+        $co = company(); $logo = $co['has_logo'] ? (int)@filemtime(DATA_DIR . '/logo.png') : 0; $firm = $co['name'] !== '' ? $co['name'] : 'Chandelier Catalogue';
+        echo '<header><a class="brand" title="' . e($firm) . '" href="' . e(url('pending')) . '">' . ($logo ? '<img class="firm" src="image.php?logo&amp;v=' . $logo . '" alt="">' : '<img src="assets/icon.svg" alt="" width="28" height="28">') . '<span>' . e($firm) . '</span></a><nav>';
         foreach ($items as $k => $label) echo '<a href="' . e(url($k)) . '"' . ($k === $page ? ' aria-current="page"' : '') . '>' . $label . ($k === 'pending' && $n ? ' <b>' . $n . '</b>' : '') . '</a>';
         echo '</nav><form method="post" action="' . e(url('logout')) . '">' . token() . '<span>' . e($me['name']) . '</span><button class="quiet">Log out</button></form></header>';
     }
