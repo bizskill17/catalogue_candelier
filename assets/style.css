@@ -41,3 +41,7 @@ dialog{border:0;border-radius:10px;padding:22px;width:min(440px,calc(100vw - 32p
 header .brand{min-width:0}header .brand span{overflow:hidden;text-overflow:ellipsis;max-width:240px}header .firm{height:36px;width:auto;max-width:110px;object-fit:contain;background:#fff;border-radius:5px;padding:3px;box-sizing:border-box}@media(max-width:760px){header .brand{flex:1}header .brand span{max-width:38vw}}
 h1.said{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}h1.said+button{margin-left:auto}
 td.acts>*{vertical-align:middle}td.acts>.icon{display:inline-grid}
+#pending .card{gap:6px;padding:8px}#pending :is(input[name=name],select){height:32px;padding:3px 8px;font-size:14px}#pending p{gap:6px;flex-wrap:nowrap}
+#pending .icon{flex:1;width:auto;height:30px;border-radius:6px;background:#e8f0fe;color:#1a56c4;border-color:#b5cbf5}#pending .icon svg{width:17px;height:17px}#pending .icon:hover{border-color:currentColor}
+#pending .icon.main{background:#e3f4e8;color:#15703a;border-color:#a5d6b5}#pending .icon.main:enabled{background:#15803d;color:#fff;border-color:#15803d}#pending .icon.main:disabled{opacity:.65}#pending .icon.danger{background:#fdeceb;color:var(--red);border-color:#f0b8b3}
+@media(pointer:coarse){#pending :is(input[name=name],select){height:40px;font-size:16px}#pending .icon{height:40px}}
