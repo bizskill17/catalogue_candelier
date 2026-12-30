@@ -87,7 +87,7 @@ if ($page === 'pending') {
 <h1 class="said">Pending <small id="left"><?= counted($total) ?></small></h1>
 <?php if (!$rows): ?><p class="empty">No pending pictures. New ones appear here after the uploader sends them.</p>
 <?php else: if (!$cats): ?><p class="flash bad"><?= admin() ? 'Add a category first in <a href="' . e(url('category-master')) . '">Category Master</a>.' : 'There is no category yet. Ask an Admin to add one.' ?></p><?php endif ?>
-<?php if ($cats): ?><form method="post" id="bulk" class="bar slim"><?= token() ?><label class="all"><input type="checkbox" id="bulkall"> Select All</label><output>0 selected</output>
+<?php if ($cats): ?><form method="post" id="bulk" class="bar slim"><?= token() ?><label class="all"><input type="checkbox" id="bulkall" aria-label="Select All"> <span><span class="long">Select </span>All</span></label><output><b>0</b><span class="long"> selected</span></output>
 <details class="many"><summary>Select category</summary><div><?= categoryTicks($cats) ?></div></details><button class="icon main" title="Save all selected" aria-label="Save all selected" disabled><?= icon('save') ?></button></form><?php endif ?>
 <div class="grid" id="pending"><?php foreach ($rows as $p): ?>
 <form method="post" class="card"><?= token() ?><input type="hidden" name="id" value="<?= $p['id'] ?>"><?php if ($cats): ?><input type="checkbox" class="pickcat" value="<?= $p['id'] ?>" aria-label="Select this picture"><?php endif ?>

@@ -92,3 +92,5 @@ body:has(.login)::after{height:15vh;opacity:.85;background-image:url("data:image
 /* Menu and row always on the screen */
 html{scroll-padding-top:calc(var(--head,56px) + 60px)}header{position:sticky;top:0;z-index:6}.bar,#bulk{position:sticky!important;top:var(--head,56px);z-index:5}
 @media(max-width:760px){header{padding-top:6px}main{padding-top:10px}.bar.slim{padding:6px 10px;gap:6px 12px}}
+#bulk output b{font-weight:inherit}
+@media(max-width:760px){#bulk{flex-wrap:nowrap;gap:8px}#bulk .long{display:none}#bulk .all{flex:none;gap:7px;white-space:nowrap}#bulk output{flex:none;min-width:22px;box-sizing:border-box;padding:1px 7px;border-radius:11px;background:#e9edf5;color:var(--navy);font-weight:600;font-size:13px;text-align:center}#bulk.some output{background:#f4c45c}#bulk .many{min-width:0}#bulk .icon.main:not([data-pick],[data-many]){width:46px;flex:none}}

@@ -229,7 +229,7 @@
     var picks = function () {
       if (!B) return;
       var n = chosen().length, of = $$('.pickcat', P).length, a = $('#bulkall');
-      $('output', B).textContent = n + ' selected'; a.checked = n > 0 && n === of; a.indeterminate = n > 0 && n < of;
+      $('output b', B).textContent = n; B.classList.toggle('some', n > 0); a.checked = n > 0 && n === of; a.indeterminate = n > 0 && n < of;
       $$('form', P).forEach(function (f) { f.classList.toggle('on', $('.pickcat', f).checked); $(':scope > p', f).inert = $('.many', f).inert = n > 1; });          // with two or more ticked, the row on top is used
       mark(B); if (!n) $('.main', B).disabled = true;
     };
