@@ -54,14 +54,18 @@
 
   /* Share: asks Image or PDF, then the phone or Windows shows its own list (WhatsApp, email ...) */
   var busy = false, MOST = 10, HEAVY = 45e6;          // the browser shares 10 files and 50 MB at a time, so more pictures go in parts
-  function saveFile(file, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
+  var lastSave = 0;          // the browser drops files when more than 10 are saved within a second, so they go 150 ms apart
+  function saveFile(file, name) {
+    var at = lastSave = Math.max(Date.now(), lastSave + 150);
+    return new Promise(function (done) { setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); done(); }, at - Date.now()); });
+  }
   function what(files) { return files[0].type === 'application/pdf' ? (files.length === 1 ? 'PDF is' : 'PDFs are') : files.length === 1 ? 'picture is' : 'pictures are'; }
   function keep(files, text) { files.forEach(function (f) { saveFile(f, f.name); }); tell(text + ' The ' + what(files) + ' downloaded, so attach ' + (files.length > 1 ? 'them' : 'it') + ' in WhatsApp or email.', true); }
   function canSend(files) { return !!navigator.canShare && navigator.canShare({ files: files }); }
   /* The question at the bottom: its button is a fresh click, which the browser wants before it opens the share window */
   var next = document.createElement('div'), go = null; next.className = 'toast next'; next.hidden = true; next.setAttribute('role', 'group');
   next.innerHTML = '<span role="status"></span><button type="button" data-go></button><button type="button" class="quiet" data-stop>Close</button>'; document.body.append(next);
-  function offer(text, button, then) { note.hidden = true; $('span', next).textContent = text; $('[data-go]', next).textContent = button; go = then; next.hidden = false; $('[data-go]', next).focus({ preventScroll: true }); }
+  function offer(text, button, then) { note.hidden = true; $('span', next).textContent = text; $('[data-go]', next).textContent = button; $('[data-stop]', next).hidden = !then; go = then; next.hidden = false; $('[data-go]', next).focus({ preventScroll: true }); }
   next.addEventListener('click', function (ev) { if (!ev.target.closest('button')) return; var f = go; go = null; next.hidden = true; if (ev.target.closest('[data-go]') && f) f(); });
   function send(files, job, again) {
     if (!canSend(files)) { keep(files, 'This browser cannot share files.'); return; }
@@ -96,21 +100,37 @@
   }
   function download(href, b) { if (!busy) get([href], b, function (f) { saveFile(f[0], f[0].name); tell('PDF downloaded.'); }); }
   var ask = document.createElement('div'), asked = null; ask.className = 'ask'; ask.hidden = true; ask.setAttribute('role', 'group'); ask.setAttribute('aria-label', 'Share as');
-  ask.innerHTML = '<button type="button" data-as="image"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01"/></svg><span>Image</span></button><button type="button" data-as="pdf"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><span>PDF</span></button><small></small>';
+  ask.innerHTML = '<button type="button" data-as="image"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01"/></svg><span>Image</span></button><button type="button" data-as="pdf"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><span>PDF</span></button><button type="button" data-as="all"><span></span></button><small></small>';
   document.body.append(ask);
   function askOff() { ask.hidden = true; asked = null; }
   function share(pdf, ids, b) {
     if (busy) return;
     if (asked && asked.b === b) { askOff(); return; }
     var images = ids.map(function (i) { return 'image.php?id=' + i + '&full&download'; });
-    asked = { b: b, pdf: [pdf], image: images }; $('small', ask).textContent = images.length > MOST ? 'Images go in parts of ' + MOST + '.' : '';
+    asked = { b: b, pdf: [pdf], image: images }; asked.title = (b.dataset.title || $('#grid').dataset.title).replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Picture';
+    var many = images.length > MOST; $('[data-as=all]', ask).hidden = !many; $('[data-as=all] span', ask).textContent = 'Download all ' + images.length + ' images';
+    $('small', ask).textContent = many ? 'For WhatsApp in one time: download all, then attach them there. Image sends ' + MOST + ' at a time.' : '';
     ask.hidden = false; next.hidden = true;
     var r = b.getBoundingClientRect(), w = ask.offsetWidth, h = ask.offsetHeight, W = document.documentElement.clientWidth;
     ask.style.left = Math.max(8, Math.min(r.right - w, W - w - 8)) + 'px'; ask.style.top = (r.bottom + 6 + h <= window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
     $('button', ask).focus({ preventScroll: true });
   }
   ask.addEventListener('click', function (ev) { var o = ev.target.closest('[data-as]'); if (!o) return; var a = asked, list = a[o.dataset.as]; askOff();
+    if (o.dataset.as === 'all') { saveAll(a.image, a.b, a.title); return; }
     start(list, a.b); });
+  /* Chrome shares only 10 files at a time but WhatsApp takes 100, so all are downloaded with names that stay together: Classic Chandelier 01, 02 ... */
+  function saveAll(list, b, title) {
+    var n = 0, size = String(list.length).length; busy = true; spin(b);
+    list.reduce(function (before, href) {
+      return before.then(function () { tell('Downloading ' + (n + 1) + ' of ' + list.length + '...', false, true); return fetch(href); }).then(function (r) {
+        if (!r.ok || r.redirected) throw 0;
+        var end = (/filename="[^"]*(\.\w+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || '.jpg';
+        return r.blob().then(function (d) { n++; return saveFile(d, title + ' ' + String(n).padStart(size, '0') + end); });
+      });
+    }, Promise.resolve()).then(function () {
+      busy = false; stop(b); offer(n + ' images are in Downloads, named "' + title + '". In WhatsApp click +, Photos, select them all and send.' + (n > 100 ? ' WhatsApp takes 100 at a time.' : ''), 'OK', null);
+    }, function () { busy = false; stop(b); tell(n + ' of ' + list.length + ' downloaded, then it stopped. Check the internet and try again.', true); });
+  }
   function start(list, b) {
     var job = { b: b, left: list.slice(), all: list.length, done: 0, most: canSend([new File(['x'], 'x.jpg', { type: 'image/jpeg' })]) ? MOST : list.length };          // no sharing here: all of them are downloaded
     part(job, function (files) { send(files, job); });
