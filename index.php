@@ -68,7 +68,7 @@ if ($page === 'pending') {
     [$rows, $total, $at] = pictures('category_id IS NULL', []);
     $cats = categories();
     top('Pending', 'pending'); ?>
-<h1>Pending <small id="left"><?= counted($total) ?></small></h1>
+<h1 class="said">Pending <small id="left"><?= counted($total) ?></small></h1>
 <?php if (!$rows): ?><p class="empty">No pending pictures. New ones appear here after the uploader sends them.</p>
 <?php else: if (!$cats): ?><p class="flash bad"><?= admin() ? 'Add a category first in <a href="' . e(url('category-master')) . '">Category Master</a>.' : 'There is no category yet. Ask an Admin to add one.' ?></p><?php endif ?>
 <div class="grid" id="pending"><?php foreach ($rows as $p): ?>
@@ -87,7 +87,7 @@ if ($page === 'pending') {
 if ($page === 'categories') {
     $cats = categories();
     top('Category Wise', 'categories');
-    echo '<h1>Category Wise</h1>';
+    echo '<h1 class="said">Category Wise</h1>';
     if (!$cats) echo '<p class="empty">No category yet.' . (admin() ? ' Add one in <a href="' . e(url('category-master')) . '">Category Master</a>.' : '') . '</p>';
     echo '<div class="grid tiles">';
     foreach ($cats as $c) echo '<div class="card tile"><a href="' . e(url('category', ['id' => $c['id']])) . '"><span class="pic">' . ($c['cover'] ? '<img loading="lazy" src="' . e(thumbUrl((int)$c['cover'])) . '" alt="">' : '') . '</span><b>' . e($c['name']) . '</b><small>' . counted((int)$c['n']) . '</small></a>'
@@ -158,7 +158,7 @@ if ($page === 'category-master') {
     }
     $cats = categories();
     top('Category Master', 'category-master'); ?>
-<div class="head"><h1>Category Master</h1><button data-dialog="edit" data-set='{"id":"","name":""}'>Add Category</button></div>
+<div class="head"><h1 class="said">Category Master</h1><button data-dialog="edit" data-set='{"id":"","name":""}'>Add Category</button></div>
 <?php if (!$cats): ?><p class="empty">No category yet. Click Add Category.</p><?php else: ?>
 <div class="scroll"><table><thead><tr><th>Category<th class="num">Pictures<th>Action</thead><tbody><?php foreach ($cats as $c): ?>
 <tr><td><a href="<?= e(url('category', ['id' => $c['id']])) ?>"><?= e($c['name']) ?></a><td class="num"><?= $c['n'] ?><td class="acts">
@@ -191,7 +191,7 @@ if ($page === 'users') {
     }
     $users = q('SELECT id, name, username, role, active FROM catalogue_users ORDER BY active DESC, name')->fetchAll();
     top('User Master', 'users'); ?>
-<div class="head"><h1>User Master</h1><button data-dialog="edit" data-set='{"id":"","name":"","username":"","role":"User","active":"1","new":""}'>Add User</button></div>
+<div class="head"><h1 class="said">User Master</h1><button data-dialog="edit" data-set='{"id":"","name":"","username":"","role":"User","active":"1","new":""}'>Add User</button></div>
 <div class="scroll"><table><thead><tr><th>Name<th>Username<th>Role<th>Status<th>Action</thead><tbody><?php foreach ($users as $x): ?>
 <tr<?= $x['active'] ? '' : ' class="off"' ?>><td><?= e($x['name']) ?><td><?= e($x['username']) ?><td><?= $x['role'] ?><td><?= $x['active'] ? 'Active' : 'Inactive' ?><td class="acts"><button class="quiet" data-dialog="edit" data-set="<?= e(json_encode($x + ['new' => ''])) ?>">Edit</button>
 <?php endforeach ?></tbody></table></div>
@@ -226,7 +226,7 @@ if ($page === 'company') {
         flash('Company saved.'); go(url('company'));
     }
     top('Company Master', 'company'); ?>
-<h1>Company Master</h1><form method="post" enctype="multipart/form-data" class="sheet"><?= token() ?><p>This is printed at the top of every PDF page.</p>
+<h1 class="said">Company Master</h1><form method="post" enctype="multipart/form-data" class="sheet"><?= token() ?><p>This is printed at the top of every PDF page.</p>
 <label>Company name<input name="name" maxlength="100" value="<?= e($co['name']) ?>"></label><label>Mobile<input name="mobile" maxlength="60" value="<?= e($co['mobile']) ?>"></label>
 <?php if ($co['has_logo']): ?><p><img class="logo" src="image.php?logo&amp;<?= time() ?>" alt="Logo"></p><label class="tick"><input type="checkbox" name="nologo" value="1"> Remove the logo</label><?php endif ?>
 <label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><button>Save</button></form>
@@ -246,7 +246,7 @@ if ($page === 'settings') {
     $last = q('SELECT MAX(uploaded_at) FROM ' . PICTURES)->fetchColumn();
     $when = fn($t) => date('d/m/Y h:i A', strtotime((string)$t));
     top('Settings', 'settings'); ?>
-<h1>Settings</h1><form method="post" class="sheet"<?= $has ? ' data-ask="Create a new key? The uploader stops until you paste the new key in it."' : '' ?>><?= token() ?><h2>Upload Key</h2>
+<h1 class="said">Settings</h1><form method="post" class="sheet"<?= $has ? ' data-ask="Create a new key? The uploader stops until you paste the new key in it."' : '' ?>><?= token() ?><h2>Upload Key</h2>
 <p>The uploader app on your PC needs this key to send pictures.</p>
 <?php if ($new !== ''): ?><label>New upload key<span class="join"><input id="key" readonly value="<?= e($new) ?>"><button type="button" class="quiet" data-copy="key">Copy</button></span></label>
 <p class="flash">Copy it now and paste it in the uploader. It is not shown again.</p>
