@@ -94,7 +94,7 @@ if ($page === 'pending') {
 <div class="grid"><?php foreach ($rows as $p): ?>
 <div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select picture <?= $p['id'] ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></label>
 <input name="name[<?= $p['id'] ?>]" maxlength="120" placeholder="Name" aria-label="Name" value="<?= e($p['name']) ?>">
-<p><span><?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?></span><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>">Open</a></p></div>
+<p><span><?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?></span><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a></p></div>
 <?php endforeach ?></div></form>
 <?php pager($total, $at, fn($i) => url('pending', ['p' => $i])); endif;
     bottom(); exit;
@@ -125,36 +125,33 @@ if ($page === 'category') {
         else {
             $to = category((int)($_POST['category'] ?? 0));
             if (!$to) { flash('Select a category.', true); go($back); }
-            if ($do === 'edit') {
-                $name = field('name', 120);
-                if ($name === '' || !printable($name)) { flash($name === '' ? 'Enter the name.' : NOT_PRINTABLE, true); go($back); }
-                q('UPDATE ' . PICTURES . ' SET name = ?, notes = ?, category_id = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, notes(), $to['id'], me()['id'], $ids[0]]);
-                flash($name . ' saved.');
-            } else { q('UPDATE ' . PICTURES . " SET category_id = ?, updated_at = NOW(), updated_by = ? WHERE id IN ($in)", [$to['id'], me()['id']]); flash(counted(count($ids)) . ' moved to ' . $to['name'] . '.'); }
+            $name = field('name', 120);
+            if ($name === '' || !printable($name)) { flash($name === '' ? 'Enter the name.' : NOT_PRINTABLE, true); go($back); }
+            q('UPDATE ' . PICTURES . ' SET name = ?, notes = ?, category_id = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, notes(), $to['id'], me()['id'], $ids[0]]);
+            flash($name . ' saved.');
         }
         go($back);
     }
-    [$rows, $total, $at] = pictures('category_id = ?', [$c['id']]);
+    [$rows, $total, $at] = pictures('category_id = ?', [$c['id']], 200);
     $cats = categories();
     top($c['name'], 'categories'); ?>
 <p class="crumb"><a href="<?= e(url('categories')) ?>">Category Wise</a></p>
-<div class="head"><h1><?= e($c['name']) ?> <small><?= counted($total) ?></small></h1><?php if ($total): ?><a class="button" href="pdf.php?id=<?= $c['id'] ?>">Download PDF</a><?php endif ?></div>
+<div class="head"><h1><?= e($c['name']) ?> <small><?= counted($total) ?></small></h1></div>
 <?php if (!$rows): ?><p class="empty">No pictures in this category.</p><?php else: ?>
-<form method="post" id="grid"><?= token() ?><div class="bar">
+<form method="post" id="grid" data-pdf="pdf.php?id=<?= $c['id'] ?>" data-title="<?= e($c['name']) ?>"><?= token() ?><div class="bar slim">
 <label class="all"><input type="checkbox" id="all"> Select All</label><output id="count">0 selected</output>
-<label>Move to<select name="category"><?= options(array_filter($cats, fn($x) => $x['id'] !== $c['id'])) ?></select></label>
-<span class="do"><button name="do" value="move">Move</button><button name="do" value="pending" class="quiet">Back to Pending</button><?php if (admin()): ?><button name="do" value="delete" class="danger">Delete</button><?php endif ?></span>
+<span class="do right"><button type="button" class="icon main" data-pick="download" title="Download PDF" aria-label="Download PDF" disabled><?= icon('download') ?></button><button type="button" class="icon" data-pick="share" title="Share" aria-label="Share" disabled><?= icon('share') ?></button><?php if (admin()): ?><button name="do" value="delete" class="icon danger" data-pick="delete" title="Delete" aria-label="Delete" disabled><?= icon('delete') ?></button><?php endif ?></span>
 <p id="problem" class="problem" role="alert"></p></div>
 <div class="grid"><?php foreach ($rows as $p): ?>
 <div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e($p['name']) ?>"></label>
 <b><?= e($p['name']) ?></b><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
-<p><button type="button" class="link" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'category' => $c['id']])) ?>">Edit</button><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>">Open</a></p></div>
+<p><button type="button" class="icon" title="Edit" aria-label="Edit <?= e($p['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'category' => $c['id']])) ?>"><?= icon('edit') ?></button><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a></p></div>
 <?php endforeach ?></div></form>
 <dialog id="edit"><form method="post"><h2>Edit picture</h2><?= token() ?><input type="hidden" name="ids[]">
 <label>Name<input name="name" required maxlength="120"></label><label>Category<select name="category" required><?= options($cats) ?></select></label>
 <label>Notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
-<span class="do"><button name="do" value="edit">Save</button><button type="button" class="quiet" data-close>Cancel</button></span></form></dialog>
-<?php pager($total, $at, fn($i) => url('category', ['id' => $c['id'], 'p' => $i])); endif;
+<span class="do"><button name="do" value="edit">Save</button><button name="do" value="pending" class="quiet" formnovalidate>Back to Pending</button><button type="button" class="quiet" data-close>Cancel</button></span></form></dialog>
+<?php pager($total, $at, fn($i) => url('category', ['id' => $c['id'], 'p' => $i]), 200); endif;
     bottom(); exit;
 }
 

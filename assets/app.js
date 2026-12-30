@@ -64,11 +64,13 @@
   var g = $('#grid'); if (!g) return;
   var boxes = $$('input[name="ids[]"]', g), all = $('#all'), problem = $('#problem');
   var nameOf = function (b) { return $('input[name^="name["]', b.closest('.card')); };
+  var ready = null, busy = false;
   var picked = function () { return boxes.filter(function (b) { return b.checked; }); };
   function show() {
     var n = picked().length;
     $('#count').textContent = n + ' selected'; all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
     boxes.forEach(function (b) { b.closest('.card').classList.toggle('on', b.checked); }); problem.textContent = '';
+    $$('[data-pick]', g).forEach(function (b) { b.disabled = n === 0; }); ready = null;
   }
   all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); show(); });
   g.addEventListener('change', function (ev) { if (boxes.includes(ev.target)) show(); });
@@ -86,10 +88,31 @@
       .then(function (d) { p.forEach(function (b, i) { nameOf(b).value = n + ' ' + (d.next + i); }); show(); })
       .catch(function () { problem.textContent = 'Could not fill the names. Refresh the page and try again.'; });
   });
+  /* Download and Share: one PDF of the selected pictures */
+  var pdf = function () { return g.dataset.pdf + '&ids=' + picked().map(function (b) { return b.value; }).join(','); };
+  function save(file) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
+  function send(file) {
+    if (!navigator.canShare || !navigator.canShare({ files: [file] })) { save(file); problem.textContent = 'This browser cannot share files. The PDF is downloaded, so attach it in WhatsApp or email.'; return; }
+    navigator.share({ files: [file], title: g.dataset.title }).then(function () { problem.textContent = ''; }, function (err) {
+      if (err.name === 'AbortError') { problem.textContent = ''; return; }
+      if (err.name === 'NotAllowedError' && !ready) { ready = file; problem.textContent = 'The PDF is ready. Click Share again.'; return; }      // it took too long for the browser to connect it with the click
+      ready = null; save(file); problem.textContent = 'Sharing did not open. The PDF is downloaded, so attach it in WhatsApp or email.';
+    });
+  }
+  g.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-pick]'); if (!b || busy) return;
+    if (b.dataset.pick === 'download') location.href = pdf();
+    if (b.dataset.pick !== 'share') return;
+    if (ready) { send(ready); return; }
+    busy = true; problem.textContent = 'Preparing the PDF...';
+    fetch(pdf()).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.blob(); })
+      .then(function (d) { busy = false; send(new File([d], (g.dataset.title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' })); })
+      .catch(function () { busy = false; problem.textContent = 'The PDF could not be made. Refresh the page and try again.'; });
+  });
   g.addEventListener('submit', function (ev) {
     var act = ev.submitter ? ev.submitter.value : '', p = picked(), say = '', at = null;
     if (!p.length) say = 'Select at least one picture.';
-    else if ((act === 'save' || act === 'move') && !g.elements.category.value) { say = 'Select a category.'; at = g.elements.category; }
+    else if (act === 'save' && !g.elements.category.value) { say = 'Select a category.'; at = g.elements.category; }
     else if (act === 'save') { var miss = p.map(nameOf).find(function (f) { return !f.value.trim(); }); if (miss) { say = 'Enter a name for every selected picture.'; at = miss; } }
     if (say) { ev.preventDefault(); problem.textContent = say; if (at) at.focus(); return; }
     if (act === 'delete' && !confirm('Delete ' + p.length + (p.length === 1 ? ' picture?' : ' pictures?'))) { ev.preventDefault(); return; }
