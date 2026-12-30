@@ -240,7 +240,7 @@ if ($page === 'company') {
         flash('Company saved.'); go(url('company'));
     }
     top('Company Master', 'company'); ?>
-<h1 class="said">Company Master</h1><form method="post" enctype="multipart/form-data" class="sheet"><?= token() ?><p>This is printed at the top of every PDF page.</p>
+<h1 class="said">Company Master</h1><form method="post" enctype="multipart/form-data" class="sheet"><?= token() ?>
 <label>Company name<input name="name" maxlength="100" value="<?= e($co['name']) ?>"></label><label>Mobile<input name="mobile" maxlength="60" value="<?= e($co['mobile']) ?>"></label>
 <?php if ($co['has_logo']): ?><p><img class="logo" src="image.php?logo&amp;<?= time() ?>" alt="Logo"></p><label class="tick"><input type="checkbox" name="nologo" value="1"> Remove the logo</label><?php endif ?>
 <label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><button>Save</button></form>
