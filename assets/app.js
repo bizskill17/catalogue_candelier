@@ -1,6 +1,9 @@
 'use strict';
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.from((r || document).querySelectorAll(s)); };
+  /* The menu and the row below it stay on the screen; the row sits right under the menu, whatever its height */
+  var head = $('header');
+  if (head) { var measure = function () { document.documentElement.style.setProperty('--head', head.offsetHeight + 'px'); }; measure(); if (window.ResizeObserver) new ResizeObserver(measure).observe(head); }
   /* Search in a list of categories. Enter ticks the first one that is shown. */
   function sift(f) {
     var words = f.value.toLowerCase().trim().split(/\s+/), box = f.previousElementSibling, any = false;
@@ -200,7 +203,9 @@
     };
     var shut = function (but) { $$('.many[open]').forEach(function (d) { if (d !== but) d.open = false; }); };          // only one list is open
     document.addEventListener('click', function (ev) { shut(ev.target.closest('.many')); });
-    document.addEventListener('toggle', function (ev) { if (!ev.target.matches('.many')) return; var f = $('[type=search]', ev.target); f.value = ''; sift(f); if (ev.target.open && window.matchMedia('(hover: hover)').matches) f.focus({ preventScroll: true }); }, true);
+    document.addEventListener('toggle', function (ev) { if (!ev.target.matches('.many')) return; var f = $('[type=search]', ev.target); f.value = ''; sift(f);
+      var row = $('.bar'); if (ev.target.open && P.contains(ev.target)) { var hidden = (row ? row.getBoundingClientRect().bottom : 0) + 6 - $('div', ev.target).getBoundingClientRect().top; if (hidden > 0) window.scrollBy(0, -hidden); }          // the list opens upward: not under the fixed row
+      if (ev.target.open && window.matchMedia('(hover: hover)').matches) f.focus({ preventScroll: true }); }, true);
     document.addEventListener('keydown', function (ev) { var d = ev.target.closest && ev.target.closest('.many[open]'); if (ev.key === 'Escape' && d) { d.open = false; $('summary', d).focus(); } });
     P.addEventListener('change', function (ev) { mark(ev.target.form); });
     P.addEventListener('submit', function (ev) {
