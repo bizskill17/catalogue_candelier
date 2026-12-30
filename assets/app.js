@@ -205,7 +205,7 @@
   function show() {
     var n = picked().length;
     $('#count').textContent = n + ' selected'; all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
-    boxes.forEach(function (b) { b.closest('.card').classList.toggle('on', b.checked); }); problem.textContent = '';
+    boxes.forEach(function (b) { b.closest('.card').classList.toggle('on', b.checked); $('p', b.closest('.card')).inert = n > 1; }); problem.textContent = '';
     $$('[data-pick]', g).forEach(function (b) { b.disabled = n === 0; });
   }
   all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); show(); });
