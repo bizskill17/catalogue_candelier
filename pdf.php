@@ -8,12 +8,12 @@ startSession();
 if (!me()) go(url('login'));
 session_write_close();
 $c = category((int)($_GET['id'] ?? 0)) ?? fail(404, 'No such category.');
-$rows = q('SELECT id, name, file_path FROM ' . PICTURES . ' WHERE category_id = ? AND deleted_at IS NULL ORDER BY name, id', [$c['id']])->fetchAll();
+$rows = q('SELECT id, name, file_path FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND ' . IN_CATEGORY . ' ORDER BY name, id', [$c['id']])->fetchAll();
 if (is_string($_GET['ids'] ?? null)) {      // only the selected pictures
     $only = array_flip(array_map('intval', explode(',', $_GET['ids'])));
     $rows = array_values(array_filter($rows, fn($p) => isset($only[(int)$p['id']])));
 }
-usort($rows, fn($a, $b) => strnatcasecmp((string)$a['name'], (string)$b['name']) ?: $a['id'] <=> $b['id']);
+usort($rows, fn($a, $b) => ((string)$a['name'] === '') <=> ((string)$b['name'] === '') ?: strnatcasecmp((string)$a['name'], (string)$b['name']) ?: $a['id'] <=> $b['id']);
 if (!$rows) fail(404, 'There are no pictures to print.');
 @set_time_limit(600);
 @ini_set('memory_limit', '768M');

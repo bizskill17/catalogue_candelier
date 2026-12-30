@@ -18,10 +18,11 @@ function top(string $title, string $page = ''): void
     if (isset($_SESSION['flash'])) { [$t, $bad] = $_SESSION['flash']; unset($_SESSION['flash']); echo '<p class="flash' . ($bad ? ' bad" role="alert' : '" role="status') . '">' . e($t) . '</p>'; }
 }
 function bottom(): void { echo '</main><script src="assets/app.js?' . (string)@filemtime(__DIR__ . '/../assets/app.js') . '"></script></body></html>'; }
-function options(array $cats, int $selected = 0, string $first = 'Select category'): string
+/** Tick boxes for one or more categories. */
+function categoryTicks(array $cats): string
 {
-    $o = '<option value="">' . e($first) . '</option>';
-    foreach ($cats as $c) $o .= '<option value="' . $c['id'] . '"' . ((int)$c['id'] === $selected ? ' selected' : '') . '>' . e($c['name']) . '</option>';
+    $o = '';
+    foreach ($cats as $c) $o .= '<label><input type="checkbox" name="categories[]" value="' . $c['id'] . '"> <span>' . e($c['name']) . '</span></label>';
     return $o;
 }
 function icon(string $name): string

@@ -6,7 +6,7 @@
     var b = ev.target.closest('[data-dialog]');
     if (b) {
       var d = document.getElementById(b.dataset.dialog), v = JSON.parse(b.dataset.set || '{}');
-      Object.keys(v).forEach(function (k) { var f = d.querySelector('[name="' + k + '"]'); if (f) f.value = v[k] === null ? '' : v[k]; });
+      Object.keys(v).forEach(function (k) { if (Array.isArray(v[k])) { $$('[name="' + k + '"]', d).forEach(function (t) { t.checked = v[k].includes(t.value); }); return; } var f = d.querySelector('[name="' + k + '"]'); if (f) f.value = v[k] === null ? '' : v[k]; });
       d.showModal();
     }
     if (ev.target.closest('[data-close]')) ev.target.closest('dialog').close();
@@ -117,9 +117,12 @@
   /* Pending: each picture is saved by itself, and the page stays where it is */
   var P = $('#pending');
   if (P) {
-    var full = function (f) { return f.elements.name.value.trim() !== '' && f.elements.category.value !== ''; };
-    var mark = function (f) { $('.main', f).disabled = !full(f); };
-    P.addEventListener('input', function (ev) { mark(ev.target.form); }); P.addEventListener('change', function (ev) { mark(ev.target.form); });
+    var ticks = function (f) { return $$('[name="categories[]"]:checked', f); }, full = function (f) { return ticks(f).length > 0; };
+    var mark = function (f) { var t = ticks(f).map(function (c) { return c.nextElementSibling.textContent; }).join(', '); $('.main', f).disabled = !t; var s = $('summary', f); s.textContent = t || 'Select category'; s.title = t; s.classList.toggle('set', !!t); };
+    var shut = function (but) { $$('details[open]', P).forEach(function (d) { if (d !== but) d.open = false; }); };          // only one list is open
+    document.addEventListener('click', function (ev) { shut(ev.target.closest('#pending details')); });
+    P.addEventListener('keydown', function (ev) { var d = ev.target.closest('details[open]'); if (ev.key === 'Escape' && d) { d.open = false; $('summary', d).focus(); } });
+    P.addEventListener('change', function (ev) { mark(ev.target.form); });
     P.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var f = ev.target, act = ev.submitter ? ev.submitter.value : 'save'; if (f.dataset.busy) return;
@@ -134,7 +137,7 @@
         var next = f.nextElementSibling; f.remove(); tell(d.text);
         $('#left').textContent = d.left + (d.left === 1 ? ' picture' : ' pictures');
         var b = $('header nav b'); if (b) { if (d.left) b.textContent = d.left; else b.remove(); }
-        if (!P.children.length) location.reload(); else if (act === 'save' && next) next.elements.name.focus({ preventScroll: true });
+        if (!P.children.length) location.reload(); else if (act === 'save' && next) $('summary', next).focus({ preventScroll: true });
       }).catch(function (e) { delete f.dataset.busy; f.classList.remove('wait'); stop(b0); tell(e instanceof TypeError ? 'No connection. This picture is not saved. Try again.' : e.message, true); });
     });
     window.addEventListener('pageshow', function () { $$('form', P).forEach(mark); });
@@ -162,7 +165,7 @@
   });
   g.addEventListener('submit', function (ev) {          // only Delete sends this form
     var n = picked().length;
-    if (!n || !confirm('Delete ' + n + (n === 1 ? ' picture?' : ' pictures?'))) ev.preventDefault();
+    if (!n || !confirm('Delete ' + n + (n === 1 ? ' picture? It goes' : ' pictures? They go') + ' away from every category.')) ev.preventDefault();
   });
   window.addEventListener('pageshow', show);
 })();

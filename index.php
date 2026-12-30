@@ -38,12 +38,19 @@ function ticked(): array
     return array_map('intval', q('SELECT id FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND id IN (' . implode(',', array_slice($ids, 0, 500)) . ')')->fetchAll(PDO::FETCH_COLUMN));
 }
 function counted(int $n): string { return $n . ($n === 1 ? ' picture' : ' pictures'); }
+/** The categories that were ticked in a form. */
+function chosen(): array
+{
+    $ids = is_array($_POST['categories'] ?? null) ? array_unique(array_map('intval', array_filter($_POST['categories'], 'is_string'))) : [];
+    return array_values(array_filter(categories(), fn($c) => in_array((int)$c['id'], $ids, true)));
+}
 function notes(): string { $v = $_POST['notes'] ?? ''; return is_string($v) && mb_check_encoding($v, 'UTF-8') ? mb_substr(trim(str_replace("\r", '', $v)), 0, 2000) : ''; }
 /** The row stays, so that the uploader does not send the picture again. */
 function deletePictures(array $ids): void
 {
     needAdmin();
-    q('UPDATE ' . PICTURES . ' SET deleted_at = NOW(), category_id = NULL, updated_at = NOW(), updated_by = ? WHERE id IN (' . implode(',', $ids) . ')', [me()['id']]);
+    q('UPDATE ' . PICTURES . ' SET deleted_at = NOW(), updated_at = NOW(), updated_by = ? WHERE id IN (' . implode(',', $ids) . ')', [me()['id']]);
+    q('DELETE FROM catalogue_in_category WHERE picture_id IN (' . implode(',', $ids) . ')');
     array_map('removeThumb', $ids);
 }
 
@@ -56,16 +63,15 @@ if ($page === 'pending') {
         };
         $id = (int)($_POST['id'] ?? 0);
         if (($_POST['do'] ?? '') === 'delete') needAdmin();
-        if (!q('SELECT 1 FROM ' . PICTURES . ' WHERE id = ? AND category_id IS NULL AND deleted_at IS NULL', [$id])->fetchColumn()) $answer('This picture is not in Pending any more. Refresh the page.', true);
+        if (!q('SELECT 1 FROM ' . PICTURES . ' WHERE id = ? AND deleted_at IS NULL AND ' . PENDING, [$id])->fetchColumn()) $answer('This picture is not in Pending any more. Refresh the page.', true);
         if (($_POST['do'] ?? '') === 'delete') { deletePictures([$id]); $answer('Picture deleted.'); }
-        $name = field('name', 120); $c = category((int)($_POST['category'] ?? 0));
-        if ($name === '') $answer('Enter the name.', true);
-        if (!printable($name)) $answer(NOT_PRINTABLE, true);
-        if (!$c) $answer('Select a category.', true);
-        q('UPDATE ' . PICTURES . ' SET name = ?, category_id = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, $c['id'], me()['id'], $id]);
-        $answer($name . ' saved in ' . $c['name'] . '.');
+        $in = chosen();
+        if (!$in) $answer('Select a category.', true);
+        putIn($id, $in);
+        q('UPDATE ' . PICTURES . ' SET updated_at = NOW(), updated_by = ? WHERE id = ?', [me()['id'], $id]);
+        $answer('Saved in ' . implode(', ', array_column($in, 'name')) . '.');
     }
-    [$rows, $total, $at] = pictures('category_id IS NULL', []);
+    [$rows, $total, $at] = pictures(PENDING, []);
     $cats = categories();
     top('Pending', 'pending'); ?>
 <h1 class="said">Pending <small id="left"><?= counted($total) ?></small></h1>
@@ -74,8 +80,7 @@ if ($page === 'pending') {
 <div class="grid" id="pending"><?php foreach ($rows as $p): ?>
 <form method="post" class="card"><?= token() ?><input type="hidden" name="id" value="<?= $p['id'] ?>">
 <span class="pic still"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></span>
-<input name="name" required maxlength="120" placeholder="Name" aria-label="Name" autocomplete="off" value="<?= e($p['name']) ?>">
-<select name="category" required aria-label="Category"><?= options($cats) ?></select>
+<details class="many"><summary>Select category</summary><div><?= categoryTicks($cats) ?></div></details>
 <p><button class="icon main" name="do" value="save" title="Save" aria-label="Save"><?= icon('save') ?></button>
 <a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a>
 <?php if (admin()): ?><button class="icon danger" name="do" value="delete" formnovalidate title="Delete" aria-label="Delete"><?= icon('delete') ?></button><?php endif ?></p></form>
@@ -106,19 +111,21 @@ if ($page === 'category') {
         if (!$ids) { flash('Select at least one picture.', true); go($back); }
         $in = implode(',', $ids);
         if ($do === 'delete') { deletePictures($ids); flash(counted(count($ids)) . ' deleted.'); }
-        elseif ($do === 'pending') { q('UPDATE ' . PICTURES . " SET category_id = NULL, updated_at = NOW(), updated_by = ? WHERE id IN ($in)", [me()['id']]); flash(counted(count($ids)) . ' moved to Pending.'); }
+        elseif ($do === 'pending') { q("DELETE FROM catalogue_in_category WHERE picture_id IN ($in)"); q('UPDATE ' . PICTURES . " SET updated_at = NOW(), updated_by = ? WHERE id IN ($in)", [me()['id']]); flash(counted(count($ids)) . ' moved to Pending.'); }
         else {
-            $to = category((int)($_POST['category'] ?? 0));
+            $to = chosen();
             if (!$to) { flash('Select a category.', true); go($back); }
             $name = field('name', 120);
-            if ($name === '' || !printable($name)) { flash($name === '' ? 'Enter the name.' : NOT_PRINTABLE, true); go($back); }
-            q('UPDATE ' . PICTURES . ' SET name = ?, notes = ?, category_id = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, notes(), $to['id'], me()['id'], $ids[0]]);
-            flash($name . ' saved.');
+            if (!printable($name)) { flash(NOT_PRINTABLE, true); go($back); }
+            putIn($ids[0], $to);
+            q('UPDATE ' . PICTURES . ' SET name = ?, notes = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, notes(), me()['id'], $ids[0]]);
+            flash('Saved in ' . implode(', ', array_column($to, 'name')) . '.');
         }
         go($back);
     }
-    [$rows, $total, $at] = pictures('category_id = ?', [$c['id']], 200);
-    $cats = categories();
+    [$rows, $total, $at] = pictures(IN_CATEGORY, [$c['id']], 200);
+    $cats = categories(); $in = [];
+    foreach ($rows ? q('SELECT picture_id, category_id FROM catalogue_in_category WHERE picture_id IN (' . implode(',', array_column($rows, 'id')) . ')')->fetchAll() : [] as $x) $in[$x['picture_id']][] = (string)$x['category_id'];
     top($c['name'], 'categories'); ?>
 <?php $head = '<a class="icon back" href="' . e(url('categories')) . '" title="Back" aria-label="Back to Category Wise">' . icon('back') . '</a><h1>' . e($c['name']) . ' <small>' . counted($total) . '</small></h1>'; if (!$rows): ?><div class="bar slim"><?= $head ?></div><p class="empty">No pictures in this category.</p><?php else: ?>
 <form method="post" id="grid" data-pdf="pdf.php?id=<?= $c['id'] ?>" data-title="<?= e($c['name']) ?>"><?= token() ?><div class="bar slim"><?= $head ?>
@@ -126,12 +133,12 @@ if ($page === 'category') {
 <span class="do right"><button type="button" class="icon main" data-pick="download" title="Download PDF" aria-label="Download PDF" disabled><?= icon('download') ?></button><button type="button" class="icon" data-pick="share" title="Share" aria-label="Share" disabled><?= icon('share') ?></button><?php if (admin()): ?><button name="do" value="delete" class="icon danger" data-pick="delete" title="Delete" aria-label="Delete" disabled><?= icon('delete') ?></button><?php endif ?></span>
 <p id="problem" class="problem" role="alert"></p></div>
 <div class="grid"><?php foreach ($rows as $p): ?>
-<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e($p['name']) ?>"></label>
-<b><?= e($p['name']) ?></b><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
-<p><button type="button" class="icon" title="Edit" aria-label="Edit <?= e($p['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'category' => $c['id']])) ?>"><?= icon('edit') ?></button><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a><button type="button" class="icon" title="Share" aria-label="Share <?= e($p['name']) ?>" data-share="image.php?id=<?= $p['id'] ?>&amp;full&amp;download" data-title="<?= e($p['name']) ?>"><?= icon('share') ?></button></p></div>
+<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e((string)$p['name'] !== '' ? $p['name'] : 'Picture') ?>"></label>
+<?php if ((string)$p['name'] !== ''): ?><b><?= e($p['name']) ?></b><?php endif ?><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
+<p><button type="button" class="icon" title="Edit" aria-label="Edit <?= e($p['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'categories[]' => $in[$p['id']] ?? []])) ?>"><?= icon('edit') ?></button><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a><button type="button" class="icon" title="Share" aria-label="Share <?= e($p['name']) ?>" data-share="image.php?id=<?= $p['id'] ?>&amp;full&amp;download" data-title="<?= e($p['name']) ?>"><?= icon('share') ?></button></p></div>
 <?php endforeach ?></div></form>
 <dialog id="edit"><form method="post"><h2>Edit picture</h2><?= token() ?><input type="hidden" name="ids[]">
-<label>Name<input name="name" required maxlength="120"></label><label>Category<select name="category" required><?= options($cats) ?></select></label>
+<label>Name (optional)<input name="name" maxlength="120"></label><fieldset><legend>Category</legend><?= categoryTicks($cats) ?></fieldset>
 <label>Notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
 <span class="do"><button name="do" value="edit">Save</button><button name="do" value="pending" class="quiet" formnovalidate>Back to Pending</button><button type="button" class="quiet" data-close>Cancel</button></span></form></dialog>
 <?php pager($total, $at, fn($i) => url('category', ['id' => $c['id'], 'p' => $i]), 200); endif;
@@ -145,7 +152,7 @@ if ($page === 'category-master') {
         if (($_POST['do'] ?? '') === 'delete') {
             db()->beginTransaction();
             q('SELECT id FROM catalogue_categories WHERE id = ? FOR UPDATE', [$id]);
-            $n = (int)q('SELECT COUNT(*) FROM ' . PICTURES . ' WHERE category_id = ? AND deleted_at IS NULL', [$id])->fetchColumn();
+            $n = (int)q('SELECT COUNT(*) FROM catalogue_in_category WHERE category_id = ?', [$id])->fetchColumn();
             if ($n) flash('This category has ' . counted($n) . '. Move them first.', true);
             else { q('DELETE FROM catalogue_categories WHERE id = ?', [$id]); flash('Category deleted.'); }
             db()->commit();

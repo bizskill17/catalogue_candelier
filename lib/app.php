@@ -47,10 +47,10 @@ function q(string $sql, array $args = []): PDOStatement { $s = db()->prepare($sq
 
 function migrate(PDO $db): void
 {
-    $done = DATA_DIR . '/schema-1-' . md5(databaseSettings()['name']);      // spares a slow question to the database on every page
+    $done = DATA_DIR . '/schema-2-' . md5(databaseSettings()['name']);      // spares a slow question to the database on every page
     if (is_file($done)) return;
     $has = $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'catalogue_settings'")->fetchColumn();
-    if ($has) { @touch($done); return; }
+    if ($has) { manyCategories($db); @touch($done); return; }
     $db->exec('CREATE TABLE IF NOT EXISTS ' . PICTURES . ' (
         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file_name VARCHAR(150) NOT NULL, taken_at DATETIME NOT NULL,
         file_path VARCHAR(255) NOT NULL, mime VARCHAR(40) NOT NULL, width INT UNSIGNED NOT NULL, height INT UNSIGNED NOT NULL,
@@ -67,12 +67,32 @@ function migrate(PDO $db): void
     $db->exec('CREATE TABLE IF NOT EXISTS catalogue_company (id TINYINT UNSIGNED PRIMARY KEY, name VARCHAR(100) NOT NULL, mobile VARCHAR(60) NOT NULL, has_logo TINYINT(1) NOT NULL DEFAULT 0) DEFAULT CHARSET=utf8mb4');
     // Last on purpose: its presence means that everything above is done.
     $db->exec('CREATE TABLE IF NOT EXISTS catalogue_settings (k VARCHAR(40) PRIMARY KEY, v VARCHAR(255) NOT NULL, at DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4');
+    manyCategories($db);
+}
+/** One picture can be in many categories. The old single category (category_id) is copied once and not used any more. */
+function manyCategories(PDO $db): void
+{
+    if ($db->query("SELECT 1 FROM catalogue_settings WHERE k = 'many_categories'")->fetchColumn()) return;
+    $db->exec('CREATE TABLE IF NOT EXISTS catalogue_in_category (picture_id INT UNSIGNED NOT NULL, category_id INT UNSIGNED NOT NULL, PRIMARY KEY (picture_id, category_id), KEY category_id (category_id)) DEFAULT CHARSET=utf8mb4');
+    $db->exec('INSERT IGNORE INTO catalogue_in_category (picture_id, category_id) SELECT id, category_id FROM ' . PICTURES . ' WHERE category_id IS NOT NULL AND deleted_at IS NULL');
+    $db->exec("INSERT IGNORE INTO catalogue_settings (k, v, at) VALUES ('many_categories', '1', NOW())");
+}
+const PENDING = 'NOT EXISTS (SELECT 1 FROM catalogue_in_category x WHERE x.picture_id = ' . PICTURES . '.id)';
+const IN_CATEGORY = 'id IN (SELECT picture_id FROM catalogue_in_category WHERE category_id = ?)';
+/** Puts one picture in exactly these categories; none means Pending. */
+function putIn(int $id, array $cats): void
+{
+    db()->beginTransaction();
+    q('SELECT id FROM ' . PICTURES . ' WHERE id = ? FOR UPDATE', [$id]);
+    q('DELETE FROM catalogue_in_category WHERE picture_id = ?', [$id]);
+    foreach ($cats as $c) q('INSERT INTO catalogue_in_category (picture_id, category_id) VALUES (?, ?)', [$id, $c['id']]);
+    db()->commit();
 }
 
 function categories(): array
 {
-    return q('SELECT c.id, c.name, COUNT(p.id) AS n, MAX(p.id) AS cover FROM catalogue_categories c LEFT JOIN ' . PICTURES . ' p ON p.category_id = c.id AND p.deleted_at IS NULL GROUP BY c.id, c.name ORDER BY c.name')->fetchAll();
+    return q('SELECT c.id, c.name, COUNT(p.id) AS n, MAX(p.id) AS cover FROM catalogue_categories c LEFT JOIN catalogue_in_category x ON x.category_id = c.id LEFT JOIN ' . PICTURES . ' p ON p.id = x.picture_id AND p.deleted_at IS NULL GROUP BY c.id, c.name ORDER BY c.name')->fetchAll();
 }
 function category(int $id): ?array { return q('SELECT id, name FROM catalogue_categories WHERE id = ?', [$id])->fetch() ?: null; }
-function pendingCount(): int { return (int)q('SELECT COUNT(*) FROM ' . PICTURES . ' WHERE category_id IS NULL AND deleted_at IS NULL')->fetchColumn(); }
+function pendingCount(): int { return (int)q('SELECT COUNT(*) FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND ' . PENDING)->fetchColumn(); }
 function company(): array { return q('SELECT * FROM catalogue_company WHERE id = 1')->fetch() ?: ['name' => '', 'mobile' => '', 'has_logo' => 0]; }
