@@ -60,10 +60,37 @@
     ev.preventDefault(); V = V || viewer(); V.open(a.getAttribute('href'), a.dataset.view);
   });
 
+  /* Pending: each picture is saved by itself, and the page stays where it is */
+  var P = $('#pending');
+  if (P) {
+    var note = document.createElement('p'), hide = 0; note.className = 'toast'; note.hidden = true; note.setAttribute('role', 'status'); document.body.append(note);
+    var tell = function (text, bad) { note.textContent = text; note.classList.toggle('bad', !!bad); note.hidden = false; clearTimeout(hide); hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); };
+    var full = function (f) { return f.elements.name.value.trim() !== '' && f.elements.category.value !== ''; };
+    var mark = function (f) { $('.main', f).disabled = !full(f); };
+    P.addEventListener('input', function (ev) { mark(ev.target.form); }); P.addEventListener('change', function (ev) { mark(ev.target.form); });
+    P.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target, act = ev.submitter ? ev.submitter.value : 'save'; if (f.dataset.busy) return;
+      if (act === 'delete' && !confirm('Delete this picture?')) return;
+      if (act === 'save' && !full(f)) return;
+      var data = new URLSearchParams(new FormData(f)); data.set('do', act); f.dataset.busy = '1'; f.classList.add('wait');
+      fetch(location.href, { method: 'POST', body: data, headers: { 'X-Requested-With': 'fetch' } }).then(function (r) {
+        if (r.redirected) { location.reload(); throw new Error('You are logged out. Log in again.'); }
+        return r.ok ? r.json() : r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
+      }).then(function (d) {
+        if (!d.ok) throw new Error(d.text);
+        var next = f.nextElementSibling; f.remove(); tell(d.text);
+        $('#left').textContent = d.left + (d.left === 1 ? ' picture' : ' pictures');
+        var b = $('header nav b'); if (b) { if (d.left) b.textContent = d.left; else b.remove(); }
+        if (!P.children.length) location.reload(); else if (act === 'save' && next) next.elements.name.focus({ preventScroll: true });
+      }).catch(function (e) { delete f.dataset.busy; f.classList.remove('wait'); tell(e instanceof TypeError ? 'No connection. This picture is not saved. Try again.' : e.message, true); });
+    });
+    window.addEventListener('pageshow', function () { $$('form', P).forEach(mark); });
+  }
+
   /* Picture grid */
   var g = $('#grid'); if (!g) return;
   var boxes = $$('input[name="ids[]"]', g), all = $('#all'), problem = $('#problem');
-  var nameOf = function (b) { return $('input[name^="name["]', b.closest('.card')); };
   var ready = null, busy = false;
   var picked = function () { return boxes.filter(function (b) { return b.checked; }); };
   function show() {
@@ -74,20 +101,6 @@
   }
   all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); show(); });
   g.addEventListener('change', function (ev) { if (boxes.includes(ev.target)) show(); });
-  g.addEventListener('input', function (ev) {                       // typing a name selects the picture
-    if (/^name\[/.test(ev.target.name || '')) { var b = $('input[name="ids[]"]', ev.target.closest('.card')); if (!b.checked && ev.target.value.trim()) { b.checked = true; } show(); }
-  });
-  g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('input:not([type=checkbox])')) { ev.preventDefault(); if (ev.target.id === 'onename') $('#fill').click(); } });
-  var fill = $('#fill');
-  if (fill) fill.addEventListener('click', function () {
-    var n = $('#onename').value.trim(), p = picked();
-    if (!p.length) { problem.textContent = 'Select the pictures first.'; return; }
-    if (!n) { problem.textContent = 'Type the name first.'; $('#onename').focus(); return; }
-    if (p.length === 1) { nameOf(p[0]).value = n; show(); return; }
-    fetch('index.php?page=next-number&name=' + encodeURIComponent(n)).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.json(); })
-      .then(function (d) { p.forEach(function (b, i) { nameOf(b).value = n + ' ' + (d.next + i); }); show(); })
-      .catch(function () { problem.textContent = 'Could not fill the names. Refresh the page and try again.'; });
-  });
   /* Download and Share: one PDF of the selected pictures */
   var pdf = function () { return g.dataset.pdf + '&ids=' + picked().map(function (b) { return b.value; }).join(','); };
   function save(file) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
@@ -109,14 +122,9 @@
       .then(function (d) { busy = false; send(new File([d], (g.dataset.title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' })); })
       .catch(function () { busy = false; problem.textContent = 'The PDF could not be made. Refresh the page and try again.'; });
   });
-  g.addEventListener('submit', function (ev) {
-    var act = ev.submitter ? ev.submitter.value : '', p = picked(), say = '', at = null;
-    if (!p.length) say = 'Select at least one picture.';
-    else if (act === 'save' && !g.elements.category.value) { say = 'Select a category.'; at = g.elements.category; }
-    else if (act === 'save') { var miss = p.map(nameOf).find(function (f) { return !f.value.trim(); }); if (miss) { say = 'Enter a name for every selected picture.'; at = miss; } }
-    if (say) { ev.preventDefault(); problem.textContent = say; if (at) at.focus(); return; }
-    if (act === 'delete' && !confirm('Delete ' + p.length + (p.length === 1 ? ' picture?' : ' pictures?'))) { ev.preventDefault(); return; }
-    boxes.forEach(function (b) { var f = nameOf(b); if (f && !b.checked) f.disabled = true; });      // send only what is selected
+  g.addEventListener('submit', function (ev) {          // only Delete sends this form
+    var n = picked().length;
+    if (!n || !confirm('Delete ' + n + (n === 1 ? ' picture?' : ' pictures?'))) ev.preventDefault();
   });
-  window.addEventListener('pageshow', function () { boxes.forEach(function (b) { var f = nameOf(b); if (f) f.disabled = false; }); show(); });
+  window.addEventListener('pageshow', show);
 })();

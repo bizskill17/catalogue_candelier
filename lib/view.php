@@ -26,7 +26,7 @@ function options(array $cats, int $selected = 0, string $first = 'Select categor
 function icon(string $name): string
 {
     $d = ['download' => 'M12 4v11M7 11l5 5 5-5M5 20h14', 'share' => 'M21 5a3 3 0 1 1-6 0a3 3 0 1 1 6 0M9 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0a3 3 0 1 1 6 0M8.6 13.500l6.8 4M15.4 6.500l-6.8 4',
-        'delete' => 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', 'edit' => 'M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4', 'open' => 'M2 12c2.500-4.500 6-7 10-7s7.500 2.500 10 7c-2.500 4.500-6 7-10 7s-7.500-2.500-10-7zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0'][$name];
+        'delete' => 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', 'save' => 'M5 13l4.500 4.500L19 7', 'edit' => 'M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4', 'open' => 'M2 12c2.500-4.500 6-7 10-7s7.500 2.500 10 7c-2.500 4.500-6 7-10 7s-7.500-2.500-10-7zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0'][$name];
     return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $d . '"/></svg>';
 }
 function pager(int $total, int $at, callable $link, int $size = PAGE_SIZE): void

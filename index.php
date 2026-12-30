@@ -45,57 +45,41 @@ function deletePictures(array $ids): void
     needAdmin();
     q('UPDATE ' . PICTURES . ' SET deleted_at = NOW(), category_id = NULL, updated_at = NOW(), updated_by = ? WHERE id IN (' . implode(',', $ids) . ')', [me()['id']]);
     array_map('removeThumb', $ids);
-    flash(counted(count($ids)) . ' deleted.');
-}
-
-if ($page === 'next-number') {      // for "one name for all": Crystal 1, Crystal 2 ... goes on after the highest one in use
-    $max = 0;
-    $name = is_string($_GET['name'] ?? null) ? mb_substr(trim($_GET['name']), 0, 110) : '';
-    foreach (q('SELECT name FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND name LIKE ?', [addcslashes($name, '%_\\') . ' %'])->fetchAll(PDO::FETCH_COLUMN) as $x)
-        if (preg_match('/ (\d{1,6})$/', $x, $m) && mb_strtolower(mb_substr($x, 0, -strlen($m[0]))) === mb_strtolower($name)) $max = max($max, (int)$m[1]);
-    header('Content-Type: application/json'); echo json_encode(['next' => $max + 1]); exit;
 }
 
 if ($page === 'pending') {
-    if ($post) {
-        $ids = ticked(); $back = url('pending', ['p' => (int)($_GET['p'] ?? 1)]);
-        if (!$ids) { flash('Select at least one picture.', true); go($back); }
-        if (($_POST['do'] ?? '') === 'delete') { deletePictures($ids); go($back); }
-        $c = category((int)($_POST['category'] ?? 0));
-        if (!$c) { flash('Select a category.', true); go($back); }
-        $names = [];
-        foreach ($ids as $id) {
-            $v = is_array($_POST['name'] ?? null) && is_string($_POST['name'][$id] ?? null) ? $_POST['name'][$id] : '';
-            $v = mb_check_encoding($v, 'UTF-8') ? mb_substr(trim(preg_replace('/\s+/u', ' ', $v)), 0, 120) : '';
-            if ($v === '') { flash('Enter a name for every selected picture. Nothing was saved.', true); go($back); }
-            if (!printable($v)) { flash('"' . $v . '": ' . NOT_PRINTABLE . ' Nothing was saved.', true); go($back); }
-            $names[$id] = $v;
-        }
-        db()->beginTransaction();
-        foreach ($names as $id => $v) q('UPDATE ' . PICTURES . ' SET name = ?, category_id = ?, notes = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$v, $c['id'], notes(), me()['id'], $id]);
-        db()->commit();
-        flash(counted(count($names)) . ' saved in ' . $c['name'] . '.');
-        go($back);
+    if ($post) {      // one picture at a time; the page asks in the background and stays where it is
+        $answer = function (string $text, bool $bad = false): never {
+            if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') { flash($text, $bad); go(url('pending', ['p' => (int)($_GET['p'] ?? 1)])); }
+            header('Content-Type: application/json');
+            exit(json_encode(['ok' => !$bad, 'text' => $text, 'left' => pendingCount()]));
+        };
+        $id = (int)($_POST['id'] ?? 0);
+        if (($_POST['do'] ?? '') === 'delete') needAdmin();
+        if (!q('SELECT 1 FROM ' . PICTURES . ' WHERE id = ? AND category_id IS NULL AND deleted_at IS NULL', [$id])->fetchColumn()) $answer('This picture is not in Pending any more. Refresh the page.', true);
+        if (($_POST['do'] ?? '') === 'delete') { deletePictures([$id]); $answer('Picture deleted.'); }
+        $name = field('name', 120); $c = category((int)($_POST['category'] ?? 0));
+        if ($name === '') $answer('Enter the name.', true);
+        if (!printable($name)) $answer(NOT_PRINTABLE, true);
+        if (!$c) $answer('Select a category.', true);
+        q('UPDATE ' . PICTURES . ' SET name = ?, category_id = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, $c['id'], me()['id'], $id]);
+        $answer($name . ' saved in ' . $c['name'] . '.');
     }
     [$rows, $total, $at] = pictures('category_id IS NULL', []);
     $cats = categories();
     top('Pending', 'pending'); ?>
-<h1>Pending <small><?= counted($total) ?></small></h1>
+<h1>Pending <small id="left"><?= counted($total) ?></small></h1>
 <?php if (!$rows): ?><p class="empty">No pending pictures. New ones appear here after the uploader sends them.</p>
 <?php else: if (!$cats): ?><p class="flash bad"><?= admin() ? 'Add a category first in <a href="' . e(url('category-master')) . '">Category Master</a>.' : 'There is no category yet. Ask an Admin to add one.' ?></p><?php endif ?>
-<form method="post" id="grid" data-need="1"><?= token() ?>
-<div class="bar">
-<label class="all"><input type="checkbox" id="all"> Select All</label><output id="count">0 selected</output>
-<label>Category<select name="category"><?= options($cats) ?></select></label>
-<label>One name for all<span class="join"><input id="onename" maxlength="110" placeholder="e.g. Crystal"><button type="button" id="fill" class="quiet">Fill</button></span></label>
-<label class="wide">Notes<input name="notes" maxlength="2000" placeholder="Optional"></label>
-<span class="do"><button name="do" value="save">Save</button><?php if (admin()): ?><button name="do" value="delete" class="danger">Delete</button><?php endif ?></span>
-<p id="problem" class="problem" role="alert"></p></div>
-<div class="grid"><?php foreach ($rows as $p): ?>
-<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select picture <?= $p['id'] ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></label>
-<input name="name[<?= $p['id'] ?>]" maxlength="120" placeholder="Name" aria-label="Name" value="<?= e($p['name']) ?>">
-<p><span><?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?></span><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a></p></div>
-<?php endforeach ?></div></form>
+<div class="grid" id="pending"><?php foreach ($rows as $p): ?>
+<form method="post" class="card"><?= token() ?><input type="hidden" name="id" value="<?= $p['id'] ?>">
+<span class="pic still"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></span>
+<input name="name" required maxlength="120" placeholder="Name" aria-label="Name" autocomplete="off" value="<?= e($p['name']) ?>">
+<select name="category" required aria-label="Category"><?= options($cats) ?></select>
+<p><button class="icon main" name="do" value="save" title="Save" aria-label="Save"><?= icon('save') ?></button>
+<a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a>
+<?php if (admin()): ?><button class="icon danger" name="do" value="delete" formnovalidate title="Delete" aria-label="Delete"><?= icon('delete') ?></button><?php endif ?></p></form>
+<?php endforeach ?></div>
 <?php pager($total, $at, fn($i) => url('pending', ['p' => $i])); endif;
     bottom(); exit;
 }
@@ -120,7 +104,7 @@ if ($page === 'category') {
         $ids = ticked();
         if (!$ids) { flash('Select at least one picture.', true); go($back); }
         $in = implode(',', $ids);
-        if ($do === 'delete') deletePictures($ids);
+        if ($do === 'delete') { deletePictures($ids); flash(counted(count($ids)) . ' deleted.'); }
         elseif ($do === 'pending') { q('UPDATE ' . PICTURES . " SET category_id = NULL, updated_at = NOW(), updated_by = ? WHERE id IN ($in)", [me()['id']]); flash(counted(count($ids)) . ' moved to Pending.'); }
         else {
             $to = category((int)($_POST['category'] ?? 0));
