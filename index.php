@@ -162,9 +162,9 @@ if ($page === 'category-master') {
 <?php if (!$cats): ?><p class="empty">No category yet. Click Add Category.</p><?php else: ?>
 <div class="scroll"><table><thead><tr><th>Category<th class="num">Pictures<th>Action</thead><tbody><?php foreach ($cats as $c): ?>
 <tr><td><a href="<?= e(url('category', ['id' => $c['id']])) ?>"><?= e($c['name']) ?></a><td class="num"><?= $c['n'] ?><td class="acts">
-<?php if ($c['n']): ?><a class="button quiet" href="pdf.php?id=<?= $c['id'] ?>">Download PDF</a><?php endif ?>
-<button class="quiet" data-dialog="edit" data-set="<?= e(json_encode(['id' => $c['id'], 'name' => $c['name']])) ?>">Edit</button>
-<form method="post" data-ask="Delete the category <?= e($c['name']) ?>?"><?= token() ?><input type="hidden" name="id" value="<?= $c['id'] ?>"><button name="do" value="delete" class="danger">Delete</button></form>
+<?php if ($c['n']): ?><a class="icon" href="pdf.php?id=<?= $c['id'] ?>" title="Download PDF" aria-label="Download PDF of <?= e($c['name']) ?>"><?= icon('download') ?></a><?php endif ?>
+<button class="icon" title="Edit" aria-label="Edit <?= e($c['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode(['id' => $c['id'], 'name' => $c['name']])) ?>"><?= icon('edit') ?></button>
+<form method="post" data-ask="Delete the category <?= e($c['name']) ?>?"><?= token() ?><input type="hidden" name="id" value="<?= $c['id'] ?>"><button name="do" value="delete" class="icon danger" title="Delete" aria-label="Delete <?= e($c['name']) ?>"><?= icon('delete') ?></button></form>
 <?php endforeach ?></tbody></table></div><?php endif ?>
 <dialog id="edit"><form method="post"><h2>Category</h2><?= token() ?><input type="hidden" name="id"><label>Name<input name="name" required maxlength="80"></label>
 <span class="do"><button name="do" value="save">Save</button><button type="button" class="quiet" data-close>Cancel</button></span></form></dialog>
@@ -193,7 +193,7 @@ if ($page === 'users') {
     top('User Master', 'users'); ?>
 <div class="head"><h1 class="said">User Master</h1><button data-dialog="edit" data-set='{"id":"","name":"","username":"","role":"User","active":"1","new":""}'>Add User</button></div>
 <div class="scroll"><table><thead><tr><th>Name<th>Username<th>Role<th>Status<th>Action</thead><tbody><?php foreach ($users as $x): ?>
-<tr<?= $x['active'] ? '' : ' class="off"' ?>><td><?= e($x['name']) ?><td><?= e($x['username']) ?><td><?= $x['role'] ?><td><?= $x['active'] ? 'Active' : 'Inactive' ?><td class="acts"><button class="quiet" data-dialog="edit" data-set="<?= e(json_encode($x + ['new' => ''])) ?>">Edit</button>
+<tr<?= $x['active'] ? '' : ' class="off"' ?>><td><?= e($x['name']) ?><td><?= e($x['username']) ?><td><?= $x['role'] ?><td><?= $x['active'] ? 'Active' : 'Inactive' ?><td class="acts"><button class="icon" title="Edit" aria-label="Edit <?= e($x['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode($x + ['new' => ''])) ?>"><?= icon('edit') ?></button>
 <?php endforeach ?></tbody></table></div>
 <dialog id="edit"><form method="post" autocomplete="off"><h2>User</h2><?= token() ?><input type="hidden" name="id"><label>Name<input name="name" required maxlength="80"></label>
 <label>Username<input name="username" required maxlength="40" autocapitalize="none" autocomplete="off"></label>
