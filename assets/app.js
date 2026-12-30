@@ -108,12 +108,12 @@
     if (asked && asked.b === b) { askOff(); return; }
     var images = ids.map(function (i) { return 'image.php?id=' + i + '&full&download'; });
     asked = { b: b, pdf: [pdf], image: images }; asked.title = (b.dataset.title || $('#grid').dataset.title).replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Picture';
-    var many = images.length > MOST; $('[data-as=all]', ask).hidden = !many; $('[data-as=all] span', ask).textContent = 'Download all ' + images.length + ' images';
-    $('small', ask).textContent = many ? 'For WhatsApp in one time: download all, then attach them there. Image sends ' + MOST + ' at a time.' : '';
+    var many = images.length > MOST; $('[data-as=image]', ask).disabled = many; $('[data-as=all]', ask).hidden = !many; $('[data-as=all] span', ask).textContent = 'Download all ' + images.length + ' images';
+    $('small', ask).textContent = many ? 'Image works for up to ' + MOST + '. For more, download all and attach them in WhatsApp.' : '';
     ask.hidden = false; next.hidden = true;
     var r = b.getBoundingClientRect(), w = ask.offsetWidth, h = ask.offsetHeight, W = document.documentElement.clientWidth;
     ask.style.left = Math.max(8, Math.min(r.right - w, W - w - 8)) + 'px'; ask.style.top = (r.bottom + 6 + h <= window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
-    $('button', ask).focus({ preventScroll: true });
+    $('button:enabled', ask).focus({ preventScroll: true });
   }
   ask.addEventListener('click', function (ev) { var o = ev.target.closest('[data-as]'); if (!o) return; var a = asked, list = a[o.dataset.as]; askOff();
     if (o.dataset.as === 'all') { saveAll(a.image, a.b, a.title); return; }
