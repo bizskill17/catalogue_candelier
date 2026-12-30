@@ -96,7 +96,7 @@ if ($page === 'categories') {
     if (!$cats) echo '<p class="empty">No category yet.' . (admin() ? ' Add one in <a href="' . e(url('category-master')) . '">Category Master</a>.' : '') . '</p>';
     echo '<div class="grid tiles">';
     foreach ($cats as $c) echo '<div class="card tile"><a href="' . e(url('category', ['id' => $c['id']])) . '"><span class="pic">' . ($c['cover'] ? '<img loading="lazy" src="' . e(thumbUrl((int)$c['cover'])) . '" alt="">' : '') . '</span><b>' . e($c['name']) . '</b><small>' . counted((int)$c['n']) . '</small></a>'
-        . ($c['n'] ? '<p><a class="icon main" href="pdf.php?id=' . $c['id'] . '" title="Download PDF" aria-label="Download PDF of ' . e($c['name']) . '">' . icon('download') . '</a><button type="button" class="icon" data-share="pdf.php?id=' . $c['id'] . '" data-ids="' . ($c['n'] <= 10 ? $c['ids'] : '') . '" data-title="' . e($c['name']) . '" title="Share" aria-label="Share ' . e($c['name']) . '">' . icon('share') . '</button></p>' : '') . '</div>';
+        . ($c['n'] ? '<p><a class="icon main" href="pdf.php?id=' . $c['id'] . '" title="Download PDF" aria-label="Download PDF of ' . e($c['name']) . '">' . icon('download') . '</a><button type="button" class="icon" data-share="pdf.php?id=' . $c['id'] . '" data-ids="' . $c['ids'] . '" data-title="' . e($c['name']) . '" title="Share" aria-label="Share ' . e($c['name']) . '">' . icon('share') . '</button></p>' : '') . '</div>';
     echo '</div>';
     bottom(); exit;
 }

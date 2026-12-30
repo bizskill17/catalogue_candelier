@@ -39,7 +39,7 @@ function db(): PDO
         error_log('catalogue: ' . $e->getMessage());
         fail(503, in_array((int)$e->getCode(), [1044, 1045, 1049], true) ? 'The database did not accept the login. Check DB_NAME, DB_USER and DB_PASSWORD in the GitHub Secrets.' : 'The database is busy. Refresh the page in a moment.');
     }
-    $db->exec("SET time_zone = '+05:30'");
+    $db->exec("SET time_zone = '+05:30', group_concat_max_len = 1000000");
     migrate($db);
     return $db;
 }

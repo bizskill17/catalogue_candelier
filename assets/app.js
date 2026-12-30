@@ -40,17 +40,33 @@
   function tell(text, bad, stay) { note.textContent = text; note.classList.toggle('bad', !!bad); note.classList.toggle('spin', busy); note.hidden = false; clearTimeout(hide); if (!stay) hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); }
 
   /* Share: asks Image or PDF, then the phone or Windows shows its own list (WhatsApp, email ...) */
-  var ready = null, busy = false, MOST = 10;          // the browser shares 10 files at a time
+  var busy = false, MOST = 10, HEAVY = 45e6;          // the browser shares 10 files and 50 MB at a time, so more pictures go in parts
   function saveFile(file, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
   function what(files) { return files[0].type === 'application/pdf' ? 'PDF is' : files.length === 1 ? 'picture is' : 'pictures are'; }
   function keep(files, text) { files.forEach(function (f) { saveFile(f, f.name); }); tell(text + ' The ' + what(files) + ' downloaded, so attach ' + (files.length > 1 ? 'them' : 'it') + ' in WhatsApp or email.', true); }
-  function send(files, key) {
-    if (!navigator.canShare || !navigator.canShare({ files: files })) { keep(files, 'This browser cannot share files.'); return; }
-    var again = ready && ready.key === key; ready = null;
-    navigator.share({ files: files }).then(function () { note.hidden = true; }, function (err) {
+  function canSend(files) { return !!navigator.canShare && navigator.canShare({ files: files }); }
+  /* The question at the bottom: its button is a fresh click, which the browser wants before it opens the share window */
+  var next = document.createElement('div'), go = null; next.className = 'toast next'; next.hidden = true; next.setAttribute('role', 'group');
+  next.innerHTML = '<span role="status"></span><button type="button" data-go></button><button type="button" class="quiet" data-stop>Close</button>'; document.body.append(next);
+  function offer(text, button, then) { note.hidden = true; $('span', next).textContent = text; $('[data-go]', next).textContent = button; go = then; next.hidden = false; $('[data-go]', next).focus({ preventScroll: true }); }
+  next.addEventListener('click', function (ev) { if (!ev.target.closest('button')) return; var f = go; go = null; next.hidden = true; if (ev.target.closest('[data-go]') && f) f(); });
+  function send(files, job, again) {
+    if (!canSend(files)) { keep(files, 'This browser cannot share files.'); return; }
+    navigator.share({ files: files }).then(function () {
+      note.hidden = true; job.done += files.length; if (!job.left.length) return;
+      part(job, function (more) { offer(job.done + ' of ' + job.all + ' pictures done.', 'Share next ' + more.length, function () { send(more, job); }); });
+    }, function (err) {
       if (err.name === 'AbortError') note.hidden = true;
-      else if (err.name === 'NotAllowedError' && !again) { ready = { key: key, files: files }; tell('The ' + what(files) + ' ready. Click Share again.', false, true); }      // it took too long for the browser to connect it with the click
+      else if (err.name === 'NotAllowedError' && !again) offer('The ' + what(files) + ' ready.', 'Share now', function () { send(files, job, true); });          // it took too long for the browser to connect it with the click
       else keep(files, 'Sharing did not open.');
+    });
+  }
+  function part(job, then) {
+    var some = job.left.splice(0, job.most);
+    get(some, job.b, function (files) {
+      var size = 0, n = 0; while (n < files.length && (n === 0 || size + files[n].size <= HEAVY)) size += files[n++].size;
+      if (job.most === MOST && n < files.length) { job.left = some.slice(n).concat(job.left); files = files.slice(0, n); }
+      then(files);
     });
   }
   function get(hrefs, b, done) {          // one after the other, to be gentle with the server
@@ -74,15 +90,15 @@
     if (busy) return;
     if (asked && asked.b === b) { askOff(); return; }
     var images = ids.map(function (i) { return 'image.php?id=' + i + '&full&download'; });
-    if (ready && (ready.key === pdf || ready.key === images.join())) { send(ready.files, ready.key); return; }
-    var ok = images.length > 0 && images.length <= MOST;
-    asked = { b: b, pdf: [pdf], image: images }; $('[data-as=image]', ask).disabled = !ok; $('small', ask).textContent = ok ? '' : 'Image: up to ' + MOST + ' at a time. ' + (ids.length ? 'Tick fewer pictures.' : 'Open the category and tick them.');
-    ask.hidden = false;
+    asked = { b: b, pdf: [pdf], image: images }; $('small', ask).textContent = images.length > MOST ? 'Images go in parts of ' + MOST + '.' : '';
+    ask.hidden = false; next.hidden = true;
     var r = b.getBoundingClientRect(), w = ask.offsetWidth, h = ask.offsetHeight, W = document.documentElement.clientWidth;
     ask.style.left = Math.max(8, Math.min(r.right - w, W - w - 8)) + 'px'; ask.style.top = (r.bottom + 6 + h <= window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
-    $('button:enabled', ask).focus({ preventScroll: true });
+    $('button', ask).focus({ preventScroll: true });
   }
-  ask.addEventListener('click', function (ev) { var o = ev.target.closest('[data-as]'); if (!o) return; var a = asked, list = a[o.dataset.as]; askOff(); get(list, a.b, function (files) { send(files, list.join()); }); });
+  ask.addEventListener('click', function (ev) { var o = ev.target.closest('[data-as]'); if (!o) return; var a = asked, list = a[o.dataset.as]; askOff();
+    var job = { b: a.b, left: list.slice(), all: list.length, done: 0, most: canSend([new File(['x'], 'x.jpg', { type: 'image/jpeg' })]) ? MOST : list.length };          // no sharing here: all of them are downloaded
+    part(job, function (files) { send(files, job); }); });
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-share]'); if (b) { share(b.dataset.share, b.dataset.ids ? b.dataset.ids.split(',') : [], b); return; }
     if (asked && !ask.contains(ev.target) && !asked.b.contains(ev.target)) askOff();
