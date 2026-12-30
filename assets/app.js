@@ -19,9 +19,25 @@
   });
   $$('form[data-ask]').forEach(function (f) { f.addEventListener('submit', function (ev) { if (!confirm(f.dataset.ask)) ev.preventDefault(); }); });
 
+  /* Spinners: on the button that is working, and in the middle while the next page opens */
+  function spin(b) { if (!b || b.classList.contains('busy')) return; b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); var i = document.createElement('i'); i.className = 'ring'; b.prepend(i); }
+  function stop(b) { if (!b) return; b.classList.remove('busy'); b.removeAttribute('aria-busy'); var i = $('.ring', b); if (i) i.remove(); }
+  var load = document.createElement('div'), slow = 0; load.className = 'load'; load.hidden = true; load.setAttribute('role', 'status'); load.innerHTML = '<i class="ring"></i><span>Loading...</span>'; document.body.append(load);
+  window.addEventListener('submit', function (ev) {
+    var f = ev.target; if (ev.defaultPrevented) return;
+    if (f.dataset.sent) { ev.preventDefault(); return; }          // a second click sends nothing
+    f.dataset.sent = '1'; spin(ev.submitter || $('button', f));
+  });
+  window.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('a[href]');
+    if (!a || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || a.target || !/\/(index\.php)?$/.test(a.pathname) || a.origin !== location.origin) return;
+    clearTimeout(slow); slow = setTimeout(function () { load.hidden = false; }, 250);
+  });
+  window.addEventListener('pageshow', function () { clearTimeout(slow); load.hidden = true; $$('.busy').forEach(stop); $$('form[data-sent]').forEach(function (f) { delete f.dataset.sent; }); });
+
   /* Short message at the bottom of the screen */
   var note = document.createElement('p'), hide = 0; note.className = 'toast'; note.hidden = true; note.setAttribute('role', 'status'); document.body.append(note);
-  function tell(text, bad, stay) { note.textContent = text; note.classList.toggle('bad', !!bad); note.hidden = false; clearTimeout(hide); if (!stay) hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); }
+  function tell(text, bad, stay) { note.textContent = text; note.classList.toggle('bad', !!bad); note.classList.toggle('spin', busy); note.hidden = false; clearTimeout(hide); if (!stay) hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); }
 
   /* Share a PDF: the phone or Windows shows its own list (WhatsApp, email ...) */
   var ready = null, busy = false;
@@ -35,15 +51,23 @@
       else keep(file, 'Sharing did not open.');
     });
   }
-  function share(href, title) {
+  function get(href, b, done) {
+    busy = true; spin(b); tell('Preparing the PDF...', false, true);
+    fetch(href).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.blob().then(function (d) { return [d, (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1]]; }); })
+      .then(function (x) { busy = false; stop(b); done(x[0], x[1]); })
+      .catch(function () { busy = false; stop(b); tell('The PDF could not be made. Refresh the page and try again.', true); });
+  }
+  function download(href, b) {
+    if (busy) return;
+    get(href, b, function (d, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(d); a.download = name || 'Catalogue.pdf'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); tell('PDF downloaded.'); });
+  }
+  function share(href, title, b) {
     if (busy) return;
     if (ready && ready.href === href) { send(ready.file, href); return; }
-    busy = true; tell('Preparing the PDF...', false, true);
-    fetch(href).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.blob(); })
-      .then(function (d) { busy = false; send(new File([d], (title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' }), href); })
-      .catch(function () { busy = false; tell('The PDF could not be made. Refresh the page and try again.', true); });
+    get(href, b, function (d) { send(new File([d], (title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' }), href); });
   }
-  document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-share]'); if (b) share(b.dataset.share, b.dataset.title); });
+  document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-share]'); if (b) share(b.dataset.share, b.dataset.title, b); });
+  document.addEventListener('click', function (ev) { var a = ev.target.closest('a[href^="pdf.php"]'); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); download(a.getAttribute('href'), a); });
 
   /* Pending: a click on the picture opens it */
   document.addEventListener('click', function (ev) { var p = ev.target.closest('.pic.still'), a = p && $('[data-view]', p.closest('.card')); if (a) a.click(); });
@@ -52,7 +76,7 @@
   var V = null;
   function viewer() {
     var d = document.createElement('dialog'); d.className = 'viewer'; d.setAttribute('aria-label', 'Picture');
-    d.innerHTML = '<div class="vbar"><b></b><span class="do"><button type="button" class="quiet" data-z="out" aria-label="Zoom out">\u2212</button><output>100%</output><button type="button" class="quiet" data-z="in" aria-label="Zoom in">+</button><button type="button" class="quiet" data-z="fit">Fit</button><a class="button">Download</a><button type="button" class="quiet" data-close>Close</button></span></div><div class="stage"><img alt="" draggable="false"><p>Loading...</p></div>';
+    d.innerHTML = '<div class="vbar"><b></b><span class="do"><button type="button" class="quiet" data-z="out" aria-label="Zoom out">\u2212</button><output>100%</output><button type="button" class="quiet" data-z="in" aria-label="Zoom in">+</button><button type="button" class="quiet" data-z="fit">Fit</button><a class="button">Download</a><button type="button" class="quiet" data-close>Close</button></span></div><div class="stage"><img alt="" draggable="false"><p class="spin">Loading...</p></div>';
     document.body.append(d);
     var stage = $('.stage', d), img = $('img', d), note = $('.stage p', d), s = 1, x = 0, y = 0, at = new Map(), gap = 0;
     function fit() { return Math.min(stage.clientWidth / img.naturalWidth, stage.clientHeight / img.naturalHeight, 1) || 1; }
@@ -68,7 +92,7 @@
     }
     function place(ev) { var r = stage.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
     img.addEventListener('load', function () { note.hidden = true; img.hidden = false; s = fit(); draw(); });
-    img.addEventListener('error', function () { if (img.getAttribute('src')) note.textContent = 'The picture could not be opened. Close it and try again.'; });
+    img.addEventListener('error', function () { if (img.getAttribute('src')) { note.className = ''; note.textContent = 'The picture could not be opened. Close it and try again.'; } });
     d.addEventListener('click', function (ev) { var b = ev.target.closest('[data-z]'); if (b) zoom(b.dataset.z === 'in' ? s * 1.4 : b.dataset.z === 'out' ? s / 1.4 : 0); });
     d.addEventListener('keydown', function (ev) { if (ev.key === '+' || ev.key === '=') zoom(s * 1.4); else if (ev.key === '-') zoom(s / 1.4); });
     stage.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = place(ev); zoom(s * (ev.deltaY < 0 ? 1.2 : 1 / 1.2), p[0], p[1]); }, { passive: false });
@@ -82,7 +106,7 @@
     ['pointerup', 'pointercancel'].forEach(function (t) { stage.addEventListener(t, function (ev) { at.delete(ev.pointerId); gap = 0; }); });
     window.addEventListener('resize', function () { if (d.open && img.naturalWidth) zoom(s); });
     d.addEventListener('close', function () { img.removeAttribute('src'); at.clear(); });
-    return { open: function (href, name) { $('b', d).textContent = name; $('a', d).href = href + '&download'; note.textContent = 'Loading...'; note.hidden = false; img.hidden = true; $('output', d).textContent = ''; d.showModal(); img.alt = name; img.src = href; } };
+    return { open: function (href, name) { $('b', d).textContent = name; $('a', d).href = href + '&download'; note.textContent = 'Loading...'; note.className = 'spin'; note.hidden = false; img.hidden = true; $('output', d).textContent = ''; d.showModal(); img.alt = name; img.src = href; } };
   }
   document.addEventListener('click', function (ev) {
     var a = ev.target.closest('[data-view]'); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
@@ -100,7 +124,7 @@
       var f = ev.target, act = ev.submitter ? ev.submitter.value : 'save'; if (f.dataset.busy) return;
       if (act === 'delete' && !confirm('Delete this picture?')) return;
       if (act === 'save' && !full(f)) return;
-      var data = new URLSearchParams(new FormData(f)); data.set('do', act); f.dataset.busy = '1'; f.classList.add('wait');
+      var data = new URLSearchParams(new FormData(f)); data.set('do', act); f.dataset.busy = '1'; f.classList.add('wait'); var b0 = ev.submitter || $('.main', f); spin(b0);
       fetch(location.href, { method: 'POST', body: data, headers: { 'X-Requested-With': 'fetch' } }).then(function (r) {
         if (r.redirected) { location.reload(); throw new Error('You are logged out. Log in again.'); }
         return r.ok ? r.json() : r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
@@ -110,7 +134,7 @@
         $('#left').textContent = d.left + (d.left === 1 ? ' picture' : ' pictures');
         var b = $('header nav b'); if (b) { if (d.left) b.textContent = d.left; else b.remove(); }
         if (!P.children.length) location.reload(); else if (act === 'save' && next) next.elements.name.focus({ preventScroll: true });
-      }).catch(function (e) { delete f.dataset.busy; f.classList.remove('wait'); tell(e instanceof TypeError ? 'No connection. This picture is not saved. Try again.' : e.message, true); });
+      }).catch(function (e) { delete f.dataset.busy; f.classList.remove('wait'); stop(b0); tell(e instanceof TypeError ? 'No connection. This picture is not saved. Try again.' : e.message, true); });
     });
     window.addEventListener('pageshow', function () { $$('form', P).forEach(mark); });
   }
@@ -131,9 +155,9 @@
   var pdf = function () { return g.dataset.pdf + '&ids=' + picked().map(function (b) { return b.value; }).join(','); };
   g.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-pick]'); if (!b) return;
-    if (b.dataset.pick === 'download') location.href = pdf();
+    if (b.dataset.pick === 'download') download(pdf(), b);
     if (b.dataset.pick !== 'share') return;
-    share(pdf(), g.dataset.title);
+    share(pdf(), g.dataset.title, b);
   });
   g.addEventListener('submit', function (ev) {          // only Delete sends this form
     var n = picked().length;
