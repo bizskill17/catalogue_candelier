@@ -91,7 +91,7 @@ function putIn(int $id, array $cats): void
 
 function categories(): array
 {
-    return q('SELECT c.id, c.name, COUNT(p.id) AS n, MAX(p.id) AS cover FROM catalogue_categories c LEFT JOIN catalogue_in_category x ON x.category_id = c.id LEFT JOIN ' . PICTURES . ' p ON p.id = x.picture_id AND p.deleted_at IS NULL GROUP BY c.id, c.name ORDER BY c.name')->fetchAll();
+    return q('SELECT c.id, c.name, COUNT(p.id) AS n, MAX(p.id) AS cover, GROUP_CONCAT(p.id) AS ids FROM catalogue_categories c LEFT JOIN catalogue_in_category x ON x.category_id = c.id LEFT JOIN ' . PICTURES . ' p ON p.id = x.picture_id AND p.deleted_at IS NULL GROUP BY c.id, c.name ORDER BY c.name')->fetchAll();
 }
 function category(int $id): ?array { return q('SELECT id, name FROM catalogue_categories WHERE id = ?', [$id])->fetch() ?: null; }
 function pendingCount(): int { return (int)q('SELECT COUNT(*) FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND ' . PENDING)->fetchColumn(); }
