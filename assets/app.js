@@ -5,8 +5,9 @@
   var side = $('#side'), burger = $('.burger');
   if (side) {
     var slide = function (on) { side.classList.toggle('open', on); burger.setAttribute('aria-expanded', on); };
-    burger.addEventListener('click', function (ev) { ev.stopPropagation(); slide(!side.classList.contains('open')); if (side.classList.contains('open')) $('a', side).focus({ preventScroll: true }); });
+    burger.addEventListener('click', function (ev) { ev.stopPropagation(); slide(!side.classList.contains('open')); if (side.classList.contains('open')) $('nav a', side).focus({ preventScroll: true }); });
     document.addEventListener('click', function (ev) { if (side.classList.contains('open') && !side.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); slide(false); } }, true);
+    $('.shut', side).addEventListener('click', function () { slide(false); burger.focus(); });
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && side.classList.contains('open')) { slide(false); burger.focus(); } });
     window.addEventListener('pageshow', function () { slide(false); });
   }

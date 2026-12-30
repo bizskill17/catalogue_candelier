@@ -18,7 +18,7 @@ function top(string $title, string $page = ''): void
         [$firm, $logo] = firm();
         $signs = ['pending' => 'clock', 'categories' => 'grid', 'category-master' => 'tag', 'users' => 'users', 'company' => 'shop', 'settings' => 'gear'];
         $count = fn(string $k) => $k === 'pending' && $n ? ' <b>' . $n . '</b>' : '';
-        echo '<header><button type="button" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="side">' . icon('menu') . '</button><a class="brand" title="' . e($firm) . '" href="' . e(url('pending')) . '">' . ($logo ? '<img class="firm" src="' . $logo . '" alt="">' : '<img src="assets/icon.svg" alt="" width="28" height="28">') . '<span>' . e($firm) . '</span></a><div id="side"><nav>';
+        echo '<header><button type="button" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="side">' . icon('menu') . '</button><a class="brand" title="' . e($firm) . '" href="' . e(url('pending')) . '">' . ($logo ? '<img class="firm" src="' . $logo . '" alt="">' : '<img src="assets/icon.svg" alt="" width="28" height="28">') . '<span>' . e($firm) . '</span></a><div id="side"><div class="sidetop"><strong>' . e($firm) . '</strong><button type="button" class="shut" aria-label="Close the menu">' . icon('close') . '</button></div><nav>';
         foreach ($items as $k => $label) echo '<a href="' . e(url($k)) . '"' . ($k === $page ? ' aria-current="page"' : '') . '>' . icon($signs[$k]) . '<span>' . $label . '</span>' . $count($k) . '</a>';
         echo '</nav><form method="post" action="' . e(url('logout')) . '">' . token() . '<span>' . e($me['name']) . '</span><button class="quiet">Log out</button></form></div></header>';
     }
@@ -35,7 +35,7 @@ function categoryTicks(array $cats): string
 }
 function icon(string $name): string
 {
-    $d = ['menu' => 'M4 6h16M4 12h16M4 18h16', 'clock' => 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0', 'grid' => 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'tag' => 'M4 4h8l8 8l-8 8l-8-8zM8.500 8.500h.01',
+    $d = ['close' => 'M6 6l12 12M18 6L6 18', 'menu' => 'M4 6h16M4 12h16M4 18h16', 'clock' => 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0', 'grid' => 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'tag' => 'M4 4h8l8 8l-8 8l-8-8zM8.500 8.500h.01',
         'users' => 'M12.500 8a3.500 3.500 0 1 1-7 0a3.500 3.500 0 1 1 7 0M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.700 3 5.500', 'shop' => 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', 'gear' => 'M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
         'back' => 'M20 12H5M11 6l-6 6 6 6', 'download' => 'M12 4v11M7 11l5 5 5-5M5 20h14', 'share' => 'M21 5a3 3 0 1 1-6 0a3 3 0 1 1 6 0M9 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0a3 3 0 1 1 6 0M8.6 13.500l6.8 4M15.4 6.500l-6.8 4',
         'delete' => 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', 'save' => 'M5 13l4.500 4.500L19 7', 'edit' => 'M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4', 'open' => 'M2 12c2.500-4.500 6-7 10-7s7.500 2.500 10 7c-2.500 4.500-6 7-10 7s-7.500-2.500-10-7zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0'][$name];
