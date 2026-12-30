@@ -45,6 +45,23 @@
   }
   document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-share]'); if (b) share(b.dataset.share, b.dataset.title); });
 
+  /* Mouse on a picture (Pending and category pages): a bigger one opens beside the card. Not for touch screens. */
+  var big = null, soon = 0;
+  function bigOff() { clearTimeout(soon); if (big) big.hidden = true; }
+  function bigOn(pic) {
+    var img = $('img', pic), r = pic.closest('.card').getBoundingClientRect(), W = document.documentElement.clientWidth, H = window.innerHeight, w = Math.min(420, H - 16);
+    if (!img || !img.naturalWidth || !pic.isConnected) return;
+    var left = r.right + 8 + w <= W ? r.right + 8 : r.left - 8 - w; if (left < 0) return;          // no room on either side
+    if (!big) { big = document.createElement('div'); big.className = 'peek'; big.hidden = true; big.setAttribute('aria-hidden', 'true'); big.append(new Image()); document.body.append(big); }
+    big.firstChild.src = img.currentSrc || img.src; big.style.width = big.style.height = w + 'px'; big.style.left = left + 'px'; big.style.top = Math.max(8, Math.min(r.top, H - w - 8)) + 'px'; big.hidden = false;
+  }
+  if (window.matchMedia('(hover: hover)').matches) {
+    document.addEventListener('mouseover', function (ev) { var p = ev.target.closest('.card:not(.tile) .pic'); if (!p || p.contains(ev.relatedTarget)) return; clearTimeout(soon); soon = setTimeout(bigOn, 120, p); });
+    document.addEventListener('mouseout', function (ev) { var p = ev.target.closest('.card:not(.tile) .pic'); if (p && !p.contains(ev.relatedTarget)) bigOff(); });
+    document.addEventListener('scroll', bigOff, true); document.addEventListener('click', bigOff, true); document.addEventListener('keydown', bigOff, true);
+  }
+  document.addEventListener('click', function (ev) { var p = ev.target.closest('.pic.still'), a = p && $('[data-view]', p.closest('.card')); if (a) a.click(); });
+
   /* Picture viewer: zoom with the buttons, the wheel, two fingers or a double click; drag to move */
   var V = null;
   function viewer() {
