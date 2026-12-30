@@ -1,0 +1,6 @@
+picture-upload-data/
+config.php
+lib/secret.php
+lib/site.php
+*.exe
+*.log

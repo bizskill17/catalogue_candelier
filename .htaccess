@@ -1,0 +1,4 @@
+DirectoryIndex index.php
+Options -Indexes
+RedirectMatch 404 ^/(lib|desktop-apps|tests|\.git|\.github)(/|$)
+RedirectMatch 404 ^/(README\.md|\.gitignore|\.deploy-state\.json)$
