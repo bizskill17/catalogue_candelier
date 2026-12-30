@@ -1,9 +1,15 @@
 'use strict';
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.from((r || document).querySelectorAll(s)); };
-  /* The menu and the row below it stay on the screen; the row sits right under the menu, whatever its height */
-  var head = $('header');
-  if (head) { var measure = function () { document.documentElement.style.setProperty('--head', head.offsetHeight + 'px'); }; measure(); if (window.ResizeObserver) new ResizeObserver(measure).observe(head); }
+  /* Phone: the menu slides in from the left */
+  var side = $('#side'), burger = $('.burger');
+  if (side) {
+    var slide = function (on) { side.classList.toggle('open', on); burger.setAttribute('aria-expanded', on); };
+    burger.addEventListener('click', function (ev) { ev.stopPropagation(); slide(!side.classList.contains('open')); if (side.classList.contains('open')) $('a', side).focus({ preventScroll: true }); });
+    document.addEventListener('click', function (ev) { if (side.classList.contains('open') && !side.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); slide(false); } }, true);
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && side.classList.contains('open')) { slide(false); burger.focus(); } });
+    window.addEventListener('pageshow', function () { slide(false); });
+  }
   /* Search in a list of categories. Enter ticks the first one that is shown. */
   function sift(f) {
     var words = f.value.toLowerCase().trim().split(/\s+/), box = f.previousElementSibling, any = false;
@@ -221,7 +227,7 @@
     });
     var left = function (d) {
       tell(d.text); $('#left').textContent = d.left + (d.left === 1 ? ' picture' : ' pictures');
-      var b = $('header nav b'); if (b) { if (d.left) b.textContent = d.left; else b.remove(); }
+      $$('header b').forEach(function (b) { if (d.left) b.textContent = d.left; else b.remove(); });
       if (!P.children.length) location.reload();
     };
     /* Many at once: the same categories for all ticked pictures */
