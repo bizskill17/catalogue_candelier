@@ -62,3 +62,6 @@ td.acts>*{vertical-align:middle}td.acts>.icon{display:inline-grid}
 .card p[inert]{opacity:.35}
 .many>div>.ticks{max-height:170px;overflow:auto}.many>div>[type=search]{height:32px;padding:3px 8px;font-size:14px}.many label[hidden],fieldset label[hidden]{display:none}.ticks .none{margin:0;padding:8px;color:var(--soft);font-size:14px}
 fieldset{display:flex;flex-direction:column;gap:6px;max-height:none;padding:8px}fieldset .ticks{height:210px;overflow:auto}fieldset [type=search]{order:-1;height:36px}@media(pointer:coarse){.many>div>[type=search]{height:40px;font-size:16px}}
+#pending .card{position:relative}.many[inert]{opacity:.4}
+.bar .many{width:260px}.bar .many>div{bottom:auto;top:36px;flex-direction:column-reverse}.bar .many label{min-width:0}.bar .icon.main:not([data-pick],[data-many]){width:64px;background:#15803d;border-color:#15803d}
+@media(pointer:coarse){.bar .many>div{top:44px}}@media(max-width:760px){.bar .many{flex:1;width:auto;min-width:180px}#bulk{z-index:5}}

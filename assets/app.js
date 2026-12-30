@@ -171,11 +171,17 @@
   var P = $('#pending');
   if (P) {
     var ticks = function (f) { return $$('[name="categories[]"]:checked', f); }, full = function (f) { return ticks(f).length > 0; };
-    var mark = function (f) { var t = ticks(f).map(function (c) { return c.nextElementSibling.textContent; }).join(', '); $('.main', f).disabled = !t; var s = $('summary', f); s.textContent = t || 'Select category'; s.title = t; s.classList.toggle('set', !!t); };
-    var shut = function (but) { $$('details[open]', P).forEach(function (d) { if (d !== but) d.open = false; }); };          // only one list is open
-    document.addEventListener('click', function (ev) { shut(ev.target.closest('#pending details')); });
-    P.addEventListener('toggle', function (ev) { var f = $('[type=search]', ev.target); f.value = ''; sift(f); if (ev.target.open && window.matchMedia('(hover: hover)').matches) f.focus({ preventScroll: true }); }, true);
-    P.addEventListener('keydown', function (ev) { var d = ev.target.closest('details[open]'); if (ev.key === 'Escape' && d) { d.open = false; $('summary', d).focus(); } });
+    var mark = function (f) { if (!f) return; var t = ticks(f).map(function (c) { return c.nextElementSibling.textContent; }).join(', '); $('.main', f).disabled = !t; var s = $('summary', f); s.textContent = t || 'Select category'; s.title = t; s.classList.toggle('set', !!t); };
+    var post = function (data) {
+      return fetch(location.href, { method: 'POST', body: data, headers: { 'X-Requested-With': 'fetch' } }).then(function (r) {
+        if (r.redirected) { location.reload(); throw new Error('You are logged out. Log in again.'); }
+        return r.ok ? r.json() : r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
+      }).then(function (d) { if (!d.ok) throw new Error(d.text); return d; });
+    };
+    var shut = function (but) { $$('.many[open]').forEach(function (d) { if (d !== but) d.open = false; }); };          // only one list is open
+    document.addEventListener('click', function (ev) { shut(ev.target.closest('.many')); });
+    document.addEventListener('toggle', function (ev) { if (!ev.target.matches('.many')) return; var f = $('[type=search]', ev.target); f.value = ''; sift(f); if (ev.target.open && window.matchMedia('(hover: hover)').matches) f.focus({ preventScroll: true }); }, true);
+    document.addEventListener('keydown', function (ev) { var d = ev.target.closest && ev.target.closest('.many[open]'); if (ev.key === 'Escape' && d) { d.open = false; $('summary', d).focus(); } });
     P.addEventListener('change', function (ev) { mark(ev.target.form); });
     P.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -183,18 +189,38 @@
       if (act === 'delete' && !confirm('Delete this picture?')) return;
       if (act === 'save' && !full(f)) return;
       var data = new URLSearchParams(new FormData(f)); data.set('do', act); f.dataset.busy = '1'; f.classList.add('wait'); var b0 = ev.submitter || $('.main', f); spin(b0);
-      fetch(location.href, { method: 'POST', body: data, headers: { 'X-Requested-With': 'fetch' } }).then(function (r) {
-        if (r.redirected) { location.reload(); throw new Error('You are logged out. Log in again.'); }
-        return r.ok ? r.json() : r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
-      }).then(function (d) {
-        if (!d.ok) throw new Error(d.text);
-        var next = f.nextElementSibling; f.remove(); tell(d.text);
-        $('#left').textContent = d.left + (d.left === 1 ? ' picture' : ' pictures');
-        var b = $('header nav b'); if (b) { if (d.left) b.textContent = d.left; else b.remove(); }
-        if (!P.children.length) location.reload(); else if (act === 'save' && next) $('summary', next).focus({ preventScroll: true });
+      post(data).then(function (d) {
+        var next = f.nextElementSibling; f.remove(); left(d); picks();
+        if (P.children.length && act === 'save' && next) $('summary', next).focus({ preventScroll: true });
       }).catch(function (e) { delete f.dataset.busy; f.classList.remove('wait'); stop(b0); tell(e instanceof TypeError ? 'No connection. This picture is not saved. Try again.' : e.message, true); });
     });
-    window.addEventListener('pageshow', function () { $$('form', P).forEach(mark); });
+    var left = function (d) {
+      tell(d.text); $('#left').textContent = d.left + (d.left === 1 ? ' picture' : ' pictures');
+      var b = $('header nav b'); if (b) { if (d.left) b.textContent = d.left; else b.remove(); }
+      if (!P.children.length) location.reload();
+    };
+    /* Many at once: the same categories for all ticked pictures */
+    var B = $('#bulk'), chosen = function () { return $$('.pickcat:checked', P); };
+    var picks = function () {
+      if (!B) return;
+      var n = chosen().length, of = $$('.pickcat', P).length, a = $('#bulkall');
+      $('output', B).textContent = n + ' selected'; a.checked = n > 0 && n === of; a.indeterminate = n > 0 && n < of;
+      $$('form', P).forEach(function (f) { f.classList.toggle('on', $('.pickcat', f).checked); $(':scope > p', f).inert = $('.many', f).inert = n > 1; });          // with two or more ticked, the row on top is used
+      mark(B); if (!n) $('.main', B).disabled = true;
+    };
+    if (B) {
+      P.addEventListener('change', function (ev) { if (ev.target.matches('.pickcat')) picks(); });
+      B.addEventListener('change', function (ev) { if (ev.target.id === 'bulkall') $$('.pickcat', P).forEach(function (c) { c.checked = ev.target.checked; }); picks(); });
+      B.addEventListener('submit', function (ev) {
+        ev.preventDefault(); var some = chosen(), b = $('.main', B); if (!some.length || !full(B) || B.dataset.busy) return;
+        var data = new URLSearchParams(new FormData(B)); data.set('do', 'bulk'); some.forEach(function (c) { data.append('ids[]', c.value); });
+        B.dataset.busy = '1'; spin(b); some.forEach(function (c) { c.form.classList.add('wait'); });
+        var end = function () { delete B.dataset.busy; stop(b); };
+        post(data).then(function (d) { end(); some.forEach(function (c) { c.form.remove(); }); ticks(B).forEach(function (c) { c.checked = false; }); picks(); left(d); })
+          .catch(function (e) { end(); some.forEach(function (c) { c.form.classList.remove('wait'); }); tell(e instanceof TypeError ? 'No connection. Nothing is saved. Try again.' : e.message, true); });
+      });
+    }
+    window.addEventListener('pageshow', function () { $$('form', P).forEach(mark); picks(); });
   }
 
   /* Category Wise: a separate PDF of each ticked category */
