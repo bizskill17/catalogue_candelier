@@ -16,9 +16,9 @@ function top(string $title, string $page = ''): void
         $n = pendingCount();
         $items = ['pending' => 'Pending', 'categories' => 'Category Wise'] + (admin() ? ['category-master' => 'Category Master', 'users' => 'User Master', 'company' => 'Company Master', 'settings' => 'Settings'] : []);
         [$firm, $logo] = firm();
-        $here = $items[$page] ?? ''; $signs = ['pending' => 'clock', 'categories' => 'grid', 'category-master' => 'tag', 'users' => 'users', 'company' => 'shop', 'settings' => 'gear'];
+        $signs = ['pending' => 'clock', 'categories' => 'grid', 'category-master' => 'tag', 'users' => 'users', 'company' => 'shop', 'settings' => 'gear'];
         $count = fn(string $k) => $k === 'pending' && $n ? ' <b>' . $n . '</b>' : '';
-        echo '<header><button type="button" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="side">' . icon('menu') . '</button><a class="brand" title="' . e($firm) . '" href="' . e(url('pending')) . '">' . ($logo ? '<img class="firm" src="' . $logo . '" alt="">' : '<img src="assets/icon.svg" alt="" width="28" height="28">') . '<span>' . e($firm) . '</span></a><span class="here">' . $here . $count($page) . '</span><div id="side"><nav>';
+        echo '<header><button type="button" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="side">' . icon('menu') . '</button><a class="brand" title="' . e($firm) . '" href="' . e(url('pending')) . '">' . ($logo ? '<img class="firm" src="' . $logo . '" alt="">' : '<img src="assets/icon.svg" alt="" width="28" height="28">') . '<span>' . e($firm) . '</span></a><div id="side"><nav>';
         foreach ($items as $k => $label) echo '<a href="' . e(url($k)) . '"' . ($k === $page ? ' aria-current="page"' : '') . '>' . icon($signs[$k]) . '<span>' . $label . '</span>' . $count($k) . '</a>';
         echo '</nav><form method="post" action="' . e(url('logout')) . '">' . token() . '<span>' . e($me['name']) . '</span><button class="quiet">Log out</button></form></div></header>';
     }
