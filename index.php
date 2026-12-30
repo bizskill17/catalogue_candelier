@@ -226,25 +226,27 @@ if ($page === 'company') {
         $name = field('name', 100); $mobile = field('mobile', 60); $logo = (int)$co['has_logo'];
         if (!printable($name . $mobile)) { flash(NOT_PRINTABLE, true); go(url('company')); }
         if (!empty($_POST['nologo'])) $logo = 0;
+        $save = fn(int $logo) => q('REPLACE INTO catalogue_company (id, name, mobile, has_logo) VALUES (1, ?, ?, ?)', [$name, $mobile, $logo]);
+        $save($logo);      // the text is kept even if the logo is refused
         $f = $_FILES['logo'] ?? null;
         if ($f && $f['error'] !== UPLOAD_ERR_NO_FILE) {
             $info = $f['error'] === UPLOAD_ERR_OK && $f['size'] <= 5 * 1048576 ? @getimagesize($f['tmp_name']) : false;
-            $im = $info && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) && $info[0] * $info[1] <= 40000000 ? @imagecreatefromstring((string)file_get_contents($f['tmp_name'])) : false;
-            if (!$im) { flash('The logo must be a JPG or PNG picture of up to 5 MB.', true); go(url('company')); }
+            $im = $info && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) && $info[0] * $info[1] <= 40000000 ? @imagecreatefromstring((string)file_get_contents($f['tmp_name'])) : false;
+            if (!$im) { flash('The logo was not saved. It must be a JPG, PNG or WebP picture of up to 5 MB.', true); go(url('company')); }
             $r = min(1, 700 / max($info[0], $info[1])); $w = max(1, (int)($info[0] * $r)); $h = max(1, (int)($info[1] * $r));
             $out = imagecreatetruecolor($w, $h); imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
             imagecopyresampled($out, $im, 0, 0, 0, 0, $w, $h, $info[0], $info[1]);
             if (!imagepng($out, DATA_DIR . '/logo.png')) { flash('The logo could not be saved.', true); go(url('company')); }
             $logo = 1;
         }
-        q('REPLACE INTO catalogue_company (id, name, mobile, has_logo) VALUES (1, ?, ?, ?)', [$name, $mobile, $logo]);
+        $save($logo);
         flash('Company saved.'); go(url('company'));
     }
     top('Company Master', 'company'); ?>
 <h1>Company Master</h1><form method="post" enctype="multipart/form-data" class="sheet"><?= token() ?><p>This is printed at the top of every PDF page.</p>
 <label>Company name<input name="name" maxlength="100" value="<?= e($co['name']) ?>"></label><label>Mobile<input name="mobile" maxlength="60" value="<?= e($co['mobile']) ?>"></label>
 <?php if ($co['has_logo']): ?><p><img class="logo" src="image.php?logo&amp;<?= time() ?>" alt="Logo"></p><label class="tick"><input type="checkbox" name="nologo" value="1"> Remove the logo</label><?php endif ?>
-<label>Logo<input type="file" name="logo" accept="image/png,image/jpeg"></label><button>Save</button></form>
+<label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><button>Save</button></form>
 <?php bottom(); exit;
 }
 if ($page === 'settings') {
