@@ -44,7 +44,6 @@ function chosen(): array
     $ids = is_array($_POST['categories'] ?? null) ? array_unique(array_map('intval', array_filter($_POST['categories'], 'is_string'))) : [];
     return array_values(array_filter(categories(), fn($c) => in_array((int)$c['id'], $ids, true)));
 }
-function notes(): string { $v = $_POST['notes'] ?? ''; return is_string($v) && mb_check_encoding($v, 'UTF-8') ? mb_substr(trim(str_replace("\r", '', $v)), 0, 2000) : ''; }
 /** The row stays, so that the uploader does not send the picture again. */
 function deletePictures(array $ids): void
 {
@@ -82,7 +81,7 @@ if ($page === 'pending') {
 <span class="pic still"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></span>
 <details class="many"><summary>Select category</summary><div><?= categoryTicks($cats) ?></div></details>
 <p><button class="icon main" name="do" value="save" title="Save" aria-label="Save"><?= icon('save') ?></button>
-<a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a>
+<a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="Pending"><?= icon('open') ?></a>
 <?php if (admin()): ?><button class="icon danger" name="do" value="delete" formnovalidate title="Delete" aria-label="Delete"><?= icon('delete') ?></button><?php endif ?></p></form>
 <?php endforeach ?></div>
 <?php pager($total, $at, fn($i) => url('pending', ['p' => $i])); endif;
@@ -116,10 +115,8 @@ if ($page === 'category') {
         else {
             $to = chosen();
             if (!$to) { flash('Select a category.', true); go($back); }
-            $name = field('name', 120);
-            if (!printable($name)) { flash(NOT_PRINTABLE, true); go($back); }
             putIn($ids[0], $to);
-            q('UPDATE ' . PICTURES . ' SET name = ?, notes = ?, updated_at = NOW(), updated_by = ? WHERE id = ?', [$name, notes(), me()['id'], $ids[0]]);
+            q('UPDATE ' . PICTURES . ' SET updated_at = NOW(), updated_by = ? WHERE id = ?', [me()['id'], $ids[0]]);
             flash('Saved in ' . implode(', ', array_column($to, 'name')) . '.');
         }
         go($back);
@@ -134,13 +131,11 @@ if ($page === 'category') {
 <span class="do right"><button type="button" class="icon main" data-pick="download" title="Download PDF" aria-label="Download PDF" disabled><?= icon('download') ?></button><button type="button" class="icon" data-pick="share" title="Share" aria-label="Share" disabled><?= icon('share') ?></button><?php if (admin()): ?><button name="do" value="delete" class="icon danger" data-pick="delete" title="Delete" aria-label="Delete" disabled><?= icon('delete') ?></button><?php endif ?></span>
 <p id="problem" class="problem" role="alert"></p></div>
 <div class="grid"><?php foreach ($rows as $p): ?>
-<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e((string)$p['name'] !== '' ? $p['name'] : 'Picture') ?>"></label>
-<?php if ((string)$p['name'] !== ''): ?><b class="said"><?= e($p['name']) ?></b><?php endif ?><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
-<p><button type="button" class="icon" title="Edit" aria-label="Edit <?= e($p['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'categories[]' => $in[$p['id']] ?? []])) ?>"><?= icon('edit') ?></button><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a><button type="button" class="icon" title="Share" aria-label="Share <?= e($p['name']) ?>" data-share="pdf.php?id=<?= $c['id'] ?>&amp;ids=<?= $p['id'] ?>" data-ids="<?= $p['id'] ?>" data-title="<?= e($c['name']) ?>"><?= icon('share') ?></button></p></div>
+<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select this picture"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e($c['name']) ?>"></label>
+<p><button type="button" class="icon" title="Edit" aria-label="Edit category" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'categories[]' => $in[$p['id']] ?? []])) ?>"><?= icon('edit') ?></button><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e($c['name']) ?>"><?= icon('open') ?></a><button type="button" class="icon" title="Share" aria-label="Share this picture" data-share="pdf.php?id=<?= $c['id'] ?>&amp;ids=<?= $p['id'] ?>" data-ids="<?= $p['id'] ?>" data-title="<?= e($c['name']) ?>"><?= icon('share') ?></button></p></div>
 <?php endforeach ?></div></form>
-<dialog id="edit"><form method="post"><h2>Edit picture</h2><?= token() ?><input type="hidden" name="ids[]">
-<label>Name (optional)<input name="name" maxlength="120"></label><fieldset><legend>Category</legend><?= categoryTicks($cats) ?></fieldset>
-<label>Notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+<dialog id="edit"><form method="post"><h2>Edit category</h2><?= token() ?><input type="hidden" name="ids[]">
+<fieldset><legend>Category</legend><?= categoryTicks($cats) ?></fieldset>
 <span class="do"><button name="do" value="edit">Save</button><button name="do" value="pending" class="quiet" formnovalidate>Back to Pending</button><button type="button" class="quiet" data-close>Cancel</button></span></form></dialog>
 <?php pager($total, $at, fn($i) => url('category', ['id' => $c['id'], 'p' => $i]), 200); endif;
     bottom(); exit;

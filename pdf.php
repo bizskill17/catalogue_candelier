@@ -1,5 +1,5 @@
 <?php
-// All pictures of one category as an A4 PDF: 4 on a page, the name below each.
+// All pictures of one category as an A4 PDF: 4 on a page.
 declare(strict_types=1);
 require __DIR__ . '/lib/app.php';
 require __DIR__ . '/lib/auth.php';
@@ -8,12 +8,11 @@ startSession();
 if (!me()) go(url('login'));
 session_write_close();
 $c = category((int)($_GET['id'] ?? 0)) ?? fail(404, 'No such category.');
-$rows = q('SELECT id, name, file_path FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND ' . IN_CATEGORY . ' ORDER BY name, id', [$c['id']])->fetchAll();
+$rows = q('SELECT id, file_path FROM ' . PICTURES . ' WHERE deleted_at IS NULL AND ' . IN_CATEGORY . ' ORDER BY taken_at DESC, id DESC', [$c['id']])->fetchAll();
 if (is_string($_GET['ids'] ?? null)) {      // only the selected pictures
     $only = array_flip(array_map('intval', explode(',', $_GET['ids'])));
     $rows = array_values(array_filter($rows, fn($p) => isset($only[(int)$p['id']])));
 }
-usort($rows, fn($a, $b) => ((string)$a['name'] === '') <=> ((string)$b['name'] === '') ?: strnatcasecmp((string)$a['name'], (string)$b['name']) ?: $a['id'] <=> $b['id']);
 if (!$rows) fail(404, 'There are no pictures to print.');
 @set_time_limit(600);
 @ini_set('memory_limit', '768M');
@@ -52,14 +51,12 @@ $pdf->SetTitle($c['name'], true); $pdf->SetAutoPageBreak(false); $pdf->AliasNbPa
 $w = 90; $gap = 6;
 foreach ($rows as $i => $p) {
     if ($i % 4 === 0) $pdf->AddPage();
-    $h = (283 - $pdf->gridTop - 4) / 2; $box = $h - 11;
+    $h = (283 - $pdf->gridTop - 4) / 2; $box = $h - 3;
     $x = 12 + ($i % 2) * ($w + $gap); $y = $pdf->gridTop + intdiv($i % 4, 2) * ($h + 4);
     $file = smaller($p, 'print');
     if ($file) {
         [$iw, $ih] = getimagesize($file); $r = min($w / $iw, $box / $ih);
         $pdf->Image($file, $x + ($w - $iw * $r) / 2, $y + ($box - $ih * $r) / 2, $iw * $r, $ih * $r, 'JPG');
     }
-    $pdf->SetFont('Helvetica', 'B', 11); $pdf->SetTextColor(30, 36, 48); $pdf->SetXY($x, $y + $box + 1.5);
-    $pdf->Cell($w, 7, $pdf->fit(latin((string)$p['name']), $w), 0, 0, 'C');
 }
 $pdf->Output('D', (trim(preg_replace('/[^A-Za-z0-9_-]+/', ' ', $c['name'])) ?: 'Category') . '.pdf');

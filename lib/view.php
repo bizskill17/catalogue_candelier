@@ -23,7 +23,7 @@ function categoryTicks(array $cats): string
 {
     $o = '';
     foreach ($cats as $c) $o .= '<label><input type="checkbox" name="categories[]" value="' . $c['id'] . '"> <span>' . e($c['name']) . '</span></label>';
-    return $o;
+    return '<div class="ticks">' . $o . '<p class="none" hidden>No category found.</p></div><input type="search" placeholder="Search category" aria-label="Search category" autocomplete="off">';
 }
 function icon(string $name): string
 {

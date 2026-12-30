@@ -1,12 +1,25 @@
 'use strict';
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.from((r || document).querySelectorAll(s)); };
+  /* Search in a list of categories. Enter ticks the first one that is shown. */
+  function sift(f) {
+    var words = f.value.toLowerCase().trim().split(/\s+/), box = f.previousElementSibling, any = false;
+    $$('label', box).forEach(function (l) { var t = l.textContent.toLowerCase(), ok = words.every(function (w) { return t.includes(w); }); l.hidden = !ok; any = any || ok; });
+    $('.none', box).hidden = any;
+  }
+  document.addEventListener('input', function (ev) { if (ev.target.type === 'search') sift(ev.target); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || ev.target.type !== 'search') return;
+    ev.preventDefault(); if (ev.target.value.trim() === '') return;
+    var l = $('label:not([hidden])', ev.target.previousElementSibling); if (l) l.click(); ev.target.value = ''; sift(ev.target);
+  });
   /* Edit windows */
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-dialog]');
     if (b) {
       var d = document.getElementById(b.dataset.dialog), v = JSON.parse(b.dataset.set || '{}');
       Object.keys(v).forEach(function (k) { if (Array.isArray(v[k])) { $$('[name="' + k + '"]', d).forEach(function (t) { t.checked = v[k].includes(t.value); }); return; } var f = d.querySelector('[name="' + k + '"]'); if (f) f.value = v[k] === null ? '' : v[k]; });
+      $$('[type=search]', d).forEach(function (f) { f.value = ''; sift(f); });
       d.showModal();
     }
     if (ev.target.closest('[data-close]')) ev.target.closest('dialog').close();
@@ -161,6 +174,7 @@
     var mark = function (f) { var t = ticks(f).map(function (c) { return c.nextElementSibling.textContent; }).join(', '); $('.main', f).disabled = !t; var s = $('summary', f); s.textContent = t || 'Select category'; s.title = t; s.classList.toggle('set', !!t); };
     var shut = function (but) { $$('details[open]', P).forEach(function (d) { if (d !== but) d.open = false; }); };          // only one list is open
     document.addEventListener('click', function (ev) { shut(ev.target.closest('#pending details')); });
+    P.addEventListener('toggle', function (ev) { var f = $('[type=search]', ev.target); f.value = ''; sift(f); if (ev.target.open && window.matchMedia('(hover: hover)').matches) f.focus({ preventScroll: true }); }, true);
     P.addEventListener('keydown', function (ev) { var d = ev.target.closest('details[open]'); if (ev.key === 'Escape' && d) { d.open = false; $('summary', d).focus(); } });
     P.addEventListener('change', function (ev) { mark(ev.target.form); });
     P.addEventListener('submit', function (ev) {
