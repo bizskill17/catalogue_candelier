@@ -94,7 +94,7 @@ if ($page === 'pending') {
 <div class="grid"><?php foreach ($rows as $p): ?>
 <div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select picture <?= $p['id'] ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></label>
 <input name="name[<?= $p['id'] ?>]" maxlength="120" placeholder="Name" aria-label="Name" value="<?= e($p['name']) ?>">
-<p><span><?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?></span><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener">Open</a></p></div>
+<p><span><?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?></span><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>">Open</a></p></div>
 <?php endforeach ?></div></form>
 <?php pager($total, $at, fn($i) => url('pending', ['p' => $i])); endif;
     bottom(); exit;
@@ -148,7 +148,7 @@ if ($page === 'category') {
 <div class="grid"><?php foreach ($rows as $p): ?>
 <div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e($p['name']) ?>"></label>
 <b><?= e($p['name']) ?></b><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
-<p><button type="button" class="link" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'category' => $c['id']])) ?>">Edit</button><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener">Open</a></p></div>
+<p><button type="button" class="link" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'category' => $c['id']])) ?>">Edit</button><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>">Open</a></p></div>
 <?php endforeach ?></div></form>
 <dialog id="edit"><form method="post"><h2>Edit picture</h2><?= token() ?><input type="hidden" name="ids[]">
 <label>Name<input name="name" required maxlength="120"></label><label>Category<select name="category" required><?= options($cats) ?></select></label>

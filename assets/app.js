@@ -19,6 +19,47 @@
   });
   $$('form[data-ask]').forEach(function (f) { f.addEventListener('submit', function (ev) { if (!confirm(f.dataset.ask)) ev.preventDefault(); }); });
 
+  /* Picture viewer: zoom with the buttons, the wheel, two fingers or a double click; drag to move */
+  var V = null;
+  function viewer() {
+    var d = document.createElement('dialog'); d.className = 'viewer'; d.setAttribute('aria-label', 'Picture');
+    d.innerHTML = '<div class="vbar"><b></b><span class="do"><button type="button" class="quiet" data-z="out" aria-label="Zoom out">\u2212</button><output>100%</output><button type="button" class="quiet" data-z="in" aria-label="Zoom in">+</button><button type="button" class="quiet" data-z="fit">Fit</button><a class="button">Download</a><button type="button" class="quiet" data-close>Close</button></span></div><div class="stage"><img alt="" draggable="false"><p>Loading...</p></div>';
+    document.body.append(d);
+    var stage = $('.stage', d), img = $('img', d), note = $('.stage p', d), s = 1, x = 0, y = 0, at = new Map(), gap = 0;
+    function fit() { return Math.min(stage.clientWidth / img.naturalWidth, stage.clientHeight / img.naturalHeight, 1) || 1; }
+    function draw() {
+      var w = img.naturalWidth * s, h = img.naturalHeight * s, W = stage.clientWidth, H = stage.clientHeight;
+      x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, x)); y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, y));
+      img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')'; $('output', d).textContent = Math.round(s * 100) + '%'; stage.classList.toggle('big', w > W + 1 || h > H + 1);
+    }
+    function zoom(to, px, py) {          // the point under the pointer stays where it is
+      if (!img.naturalWidth) return;
+      var f = fit(), n = Math.min(Math.max(4, f), Math.max(f, to)); if (px === undefined) { px = stage.clientWidth / 2; py = stage.clientHeight / 2; }
+      x = px - (px - x) * n / s; y = py - (py - y) * n / s; s = n; draw();
+    }
+    function place(ev) { var r = stage.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+    img.addEventListener('load', function () { note.hidden = true; img.hidden = false; s = fit(); draw(); });
+    img.addEventListener('error', function () { if (img.getAttribute('src')) note.textContent = 'The picture could not be opened. Close it and try again.'; });
+    d.addEventListener('click', function (ev) { var b = ev.target.closest('[data-z]'); if (b) zoom(b.dataset.z === 'in' ? s * 1.4 : b.dataset.z === 'out' ? s / 1.4 : 0); });
+    d.addEventListener('keydown', function (ev) { if (ev.key === '+' || ev.key === '=') zoom(s * 1.4); else if (ev.key === '-') zoom(s / 1.4); });
+    stage.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = place(ev); zoom(s * (ev.deltaY < 0 ? 1.2 : 1 / 1.2), p[0], p[1]); }, { passive: false });
+    stage.addEventListener('dblclick', function (ev) { var p = place(ev); zoom(s > fit() * 1.05 ? 0 : Math.max(1, fit() * 2.5), p[0], p[1]); });
+    stage.addEventListener('pointerdown', function (ev) { stage.setPointerCapture(ev.pointerId); at.set(ev.pointerId, place(ev)); gap = 0; });
+    stage.addEventListener('pointermove', function (ev) {
+      var was = at.get(ev.pointerId); if (!was) return; var now = place(ev); at.set(ev.pointerId, now);
+      if (at.size === 1) { x += now[0] - was[0]; y += now[1] - was[1]; draw(); }
+      else if (at.size === 2) { var p = Array.from(at.values()), g = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); if (gap) zoom(s * g / gap, (p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2); gap = g; }
+    });
+    ['pointerup', 'pointercancel'].forEach(function (t) { stage.addEventListener(t, function (ev) { at.delete(ev.pointerId); gap = 0; }); });
+    window.addEventListener('resize', function () { if (d.open && img.naturalWidth) zoom(s); });
+    d.addEventListener('close', function () { img.removeAttribute('src'); at.clear(); });
+    return { open: function (href, name) { $('b', d).textContent = name; $('a', d).href = href + '&download'; note.textContent = 'Loading...'; note.hidden = false; img.hidden = true; $('output', d).textContent = ''; d.showModal(); img.alt = name; img.src = href; } };
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest('[data-view]'); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault(); V = V || viewer(); V.open(a.getAttribute('href'), a.dataset.view);
+  });
+
   /* Picture grid */
   var g = $('#grid'); if (!g) return;
   var boxes = $$('input[name="ids[]"]', g), all = $('#all'), problem = $('#problem');
