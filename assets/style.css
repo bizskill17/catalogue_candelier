@@ -71,3 +71,14 @@ body:has(.login){background:#efe2cd url(login-cream.jpg) 30% 0/cover no-repeat f
 .firmhead{display:grid;justify-items:center;gap:10px;text-align:center}.firmhead img{max-width:180px;height:88px;object-fit:contain;border-radius:8px}
 @media(max-width:900px){body:has(.login){background-image:url(login-cream-phone.jpg);background-position:50% 0;background-attachment:scroll}body:has(.login) main{justify-items:center;align-items:center;padding:24px 16px;box-sizing:border-box;min-height:100dvh}}
 .pager{align-items:center}@media(pointer:coarse){.pager a{padding:10px 13px}}
+/* Login: the box rises in, its parts follow one by one, a gold light runs round the edge; a wrong password shakes it */
+@property --turn{syntax:"<angle>";inherits:false;initial-value:0deg}
+.login{position:relative}.login::before{content:"";position:absolute;inset:-3px;border-radius:17px;padding:3px;pointer-events:none;background:conic-gradient(from var(--turn),rgb(201 150 60/.35) 0 55%,#f7dc92 72%,#fffbe6 80%,#e0a640 88%,rgb(201 150 60/.35) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.login button{position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s}.login button:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgb(38 50 74/.35)}.login button:active{transform:none}.login input{transition:border-color .2s,box-shadow .2s}.login input:focus{border-color:#c9963c;box-shadow:0 0 0 4px rgb(244 196 92/.28);outline:0}
+@media(prefers-reduced-motion:no-preference){
+.login{animation:rise .8s cubic-bezier(.2,.9,.25,1.08) both}.login::before{animation:run 5s linear infinite}
+.login>*{animation:come .55s ease-out both}.login>:nth-child(1){animation-delay:.25s}.login>:nth-child(n+2){animation-delay:.4s}.login>label:nth-last-of-type(2){animation-delay:.45s}.login>label:nth-last-of-type(1){animation-delay:.57s}.login>button:last-child{animation-delay:.69s}
+.firmhead img{animation:pop .7s .3s cubic-bezier(.3,1.6,.5,1) both}
+.login button::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgb(255 236 190/.5),transparent);animation:shine 4s 1.6s ease-in-out infinite}
+.login:has(.flash.bad){animation:shake .5s .05s}.login:has(.flash.bad)>*,.login:has(.flash.bad) .firmhead img{animation:none}}
+@keyframes rise{from{opacity:0;transform:translateY(46px) scale(.95)}}@keyframes come{from{opacity:0;transform:translateY(16px)}}@keyframes pop{from{opacity:0;transform:scale(.4) rotate(-12deg)}}@keyframes run{to{--turn:360deg}}@keyframes shine{0%{left:-60%}35%,100%{left:120%}}@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
