@@ -42,7 +42,7 @@
   /* Share: asks Image or PDF, then the phone or Windows shows its own list (WhatsApp, email ...) */
   var busy = false, MOST = 10, HEAVY = 45e6;          // the browser shares 10 files and 50 MB at a time, so more pictures go in parts
   function saveFile(file, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
-  function what(files) { return files[0].type === 'application/pdf' ? 'PDF is' : files.length === 1 ? 'picture is' : 'pictures are'; }
+  function what(files) { return files[0].type === 'application/pdf' ? (files.length === 1 ? 'PDF is' : 'PDFs are') : files.length === 1 ? 'picture is' : 'pictures are'; }
   function keep(files, text) { files.forEach(function (f) { saveFile(f, f.name); }); tell(text + ' The ' + what(files) + ' downloaded, so attach ' + (files.length > 1 ? 'them' : 'it') + ' in WhatsApp or email.', true); }
   function canSend(files) { return !!navigator.canShare && navigator.canShare({ files: files }); }
   /* The question at the bottom: its button is a fresh click, which the browser wants before it opens the share window */
@@ -54,7 +54,7 @@
     if (!canSend(files)) { keep(files, 'This browser cannot share files.'); return; }
     navigator.share({ files: files }).then(function () {
       note.hidden = true; job.done += files.length; if (!job.left.length) return;
-      part(job, function (more) { offer(job.done + ' of ' + job.all + ' pictures done.', 'Share next ' + more.length, function () { send(more, job); }); });
+      part(job, function (more) { offer(job.done + ' of ' + job.all + (files[0].type === 'application/pdf' ? ' PDFs' : ' pictures') + ' done.', 'Share next ' + more.length, function () { send(more, job); }); });
     }, function (err) {
       if (err.name === 'AbortError') note.hidden = true;
       else if (err.name === 'NotAllowedError' && !again) offer('The ' + what(files) + ' ready.', 'Share now', function () { send(files, job, true); });          // it took too long for the browser to connect it with the click
@@ -71,7 +71,7 @@
   }
   function get(hrefs, b, done) {          // one after the other, to be gentle with the server
     var pdf = hrefs[0].indexOf('pdf.php') === 0, files = [], used = {};
-    busy = true; spin(b); tell(pdf ? 'Preparing the PDF...' : hrefs.length === 1 ? 'Preparing the picture...' : 'Preparing the pictures...', false, true);
+    busy = true; spin(b); tell(pdf ? (hrefs.length === 1 ? 'Preparing the PDF...' : 'Preparing ' + hrefs.length + ' PDFs...') : hrefs.length === 1 ? 'Preparing the picture...' : 'Preparing the pictures...', false, true);
     hrefs.reduce(function (before, href) {
       return before.then(function () { return fetch(href); }).then(function (r) {
         if (!r.ok || r.redirected) throw 0;
@@ -97,8 +97,11 @@
     $('button', ask).focus({ preventScroll: true });
   }
   ask.addEventListener('click', function (ev) { var o = ev.target.closest('[data-as]'); if (!o) return; var a = asked, list = a[o.dataset.as]; askOff();
-    var job = { b: a.b, left: list.slice(), all: list.length, done: 0, most: canSend([new File(['x'], 'x.jpg', { type: 'image/jpeg' })]) ? MOST : list.length };          // no sharing here: all of them are downloaded
-    part(job, function (files) { send(files, job); }); });
+    start(list, a.b); });
+  function start(list, b) {
+    var job = { b: b, left: list.slice(), all: list.length, done: 0, most: canSend([new File(['x'], 'x.jpg', { type: 'image/jpeg' })]) ? MOST : list.length };          // no sharing here: all of them are downloaded
+    part(job, function (files) { send(files, job); });
+  }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-share]'); if (b) { share(b.dataset.share, b.dataset.ids ? b.dataset.ids.split(',') : [], b); return; }
     if (asked && !ask.contains(ev.target) && !asked.b.contains(ev.target)) askOff();
@@ -178,6 +181,21 @@
       }).catch(function (e) { delete f.dataset.busy; f.classList.remove('wait'); stop(b0); tell(e instanceof TypeError ? 'No connection. This picture is not saved. Try again.' : e.message, true); });
     });
     window.addEventListener('pageshow', function () { $$('form', P).forEach(mark); });
+  }
+
+  /* Category Wise: a separate PDF of each ticked category */
+  var M = $('#many');
+  if (M) {
+    var cats = $$('.pickcat'), every = $('input', M), on = function () { return cats.filter(function (c) { return c.checked; }); };
+    var count = function () { var n = on().length; $('output', M).textContent = n + ' selected'; every.checked = n > 0 && n === cats.length; every.indeterminate = n > 0 && n < cats.length; cats.forEach(function (c) { c.closest('.card').classList.toggle('on', c.checked); }); $$('[data-many]', M).forEach(function (b) { b.disabled = !n; }); };
+    every.addEventListener('change', function () { cats.forEach(function (c) { c.checked = every.checked; }); count(); });
+    cats.forEach(function (c) { c.addEventListener('change', count); }); window.addEventListener('pageshow', count);
+    M.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-many]'); if (!b || busy) return; next.hidden = true;
+      var list = on().map(function (c) { return 'pdf.php?id=' + c.value; });
+      if (b.dataset.many === 'share') start(list, b);
+      else get(list, b, function (files) { files.forEach(function (f) { saveFile(f, f.name); }); tell(files.length === 1 ? 'PDF downloaded.' : files.length + ' PDFs downloaded.'); });
+    });
   }
 
   /* Picture grid */
