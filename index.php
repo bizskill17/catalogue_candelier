@@ -44,6 +44,7 @@ function deletePictures(array $ids): void
 {
     needAdmin();
     q('UPDATE ' . PICTURES . ' SET deleted_at = NOW(), category_id = NULL, updated_at = NOW(), updated_by = ? WHERE id IN (' . implode(',', $ids) . ')', [me()['id']]);
+    array_map('removeThumb', $ids);
     flash(counted(count($ids)) . ' deleted.');
 }
 
@@ -91,7 +92,7 @@ if ($page === 'pending') {
 <span class="do"><button name="do" value="save">Save</button><?php if (admin()): ?><button name="do" value="delete" class="danger">Delete</button><?php endif ?></span>
 <p id="problem" class="problem" role="alert"></p></div>
 <div class="grid"><?php foreach ($rows as $p): ?>
-<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select picture <?= $p['id'] ?>"><img loading="lazy" src="image.php?id=<?= $p['id'] ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></label>
+<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select picture <?= $p['id'] ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="Picture of <?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?>"></label>
 <input name="name[<?= $p['id'] ?>]" maxlength="120" placeholder="Name" aria-label="Name" value="<?= e($p['name']) ?>">
 <p><span><?= e(date('d/m/Y h:i A', strtotime($p['taken_at']))) ?></span><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener">Open</a></p></div>
 <?php endforeach ?></div></form>
@@ -105,7 +106,7 @@ if ($page === 'categories') {
     echo '<h1>Category Wise</h1>';
     if (!$cats) echo '<p class="empty">No category yet.' . (admin() ? ' Add one in <a href="' . e(url('category-master')) . '">Category Master</a>.' : '') . '</p>';
     echo '<div class="grid tiles">';
-    foreach ($cats as $c) echo '<a class="card tile" href="' . e(url('category', ['id' => $c['id']])) . '"><span class="pic">' . ($c['cover'] ? '<img loading="lazy" src="image.php?id=' . $c['cover'] . '" alt="">' : '') . '</span><b>' . e($c['name']) . '</b><small>' . counted((int)$c['n']) . '</small></a>';
+    foreach ($cats as $c) echo '<a class="card tile" href="' . e(url('category', ['id' => $c['id']])) . '"><span class="pic">' . ($c['cover'] ? '<img loading="lazy" src="' . e(thumbUrl((int)$c['cover'])) . '" alt="">' : '') . '</span><b>' . e($c['name']) . '</b><small>' . counted((int)$c['n']) . '</small></a>';
     echo '</div>';
     bottom(); exit;
 }
@@ -145,7 +146,7 @@ if ($page === 'category') {
 <span class="do"><button name="do" value="move">Move</button><button name="do" value="pending" class="quiet">Back to Pending</button><?php if (admin()): ?><button name="do" value="delete" class="danger">Delete</button><?php endif ?></span>
 <p id="problem" class="problem" role="alert"></p></div>
 <div class="grid"><?php foreach ($rows as $p): ?>
-<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="image.php?id=<?= $p['id'] ?>" alt="<?= e($p['name']) ?>"></label>
+<div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e($p['name']) ?>"></label>
 <b><?= e($p['name']) ?></b><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
 <p><button type="button" class="link" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'category' => $c['id']])) ?>">Edit</button><a href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener">Open</a></p></div>
 <?php endforeach ?></div></form>

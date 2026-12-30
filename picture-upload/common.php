@@ -20,9 +20,15 @@ function databaseSettings(): array
 function connect(): PDO
 {
     $s = databaseSettings();
-    return new PDO('mysql:host=127.0.0.1;port=3306;dbname=' . $s['name'] . ';charset=utf8mb4', $s['user'], $s['password'], [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_TIMEOUT => 10]);
+    for ($try = 1; ; $try++)
+        try {
+            return new PDO('mysql:host=127.0.0.1;port=3306;dbname=' . $s['name'] . ';charset=utf8mb4', $s['user'], $s['password'], [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_TIMEOUT => 10]);
+        } catch (PDOException $e) {      // no free connection just now: wait a little and ask again
+            if ($try >= 12 || !in_array((int)$e->getCode(), [2002, 1040, 1203, 1226], true)) throw $e;
+            usleep(random_int(80000, 250000));
+        }
 }
 /** Fingerprint of the upload key: from the Settings page, or else the one made by the first setup page. */
 function uploadKeyHash(PDO $db): string

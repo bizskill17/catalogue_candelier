@@ -2,6 +2,7 @@
 // Start-up and shared helpers of the chandelier catalogue. Settings and pictures live outside public_html (DATA_DIR).
 declare(strict_types=1);
 require __DIR__ . '/../picture-upload/common.php';
+require __DIR__ . '/pictures.php';
 date_default_timezone_set('Asia/Kolkata');
 const PICTURES = TABLE;
 const PAGE_SIZE = 60;
@@ -34,7 +35,10 @@ function db(): PDO
     if ($db) return $db;
     if (databaseSettings()['password'] === '') fail(503, 'The database is not connected yet. Add DB_NAME, DB_USER and DB_PASSWORD to the GitHub Secrets and run the deployment.');
     try { $db = connect(); }
-    catch (PDOException $e) { error_log('catalogue: ' . $e->getMessage()); fail(503, 'The database did not accept the login. Check DB_NAME, DB_USER and DB_PASSWORD in the GitHub Secrets.'); }
+    catch (PDOException $e) {
+        error_log('catalogue: ' . $e->getMessage());
+        fail(503, in_array((int)$e->getCode(), [1044, 1045, 1049], true) ? 'The database did not accept the login. Check DB_NAME, DB_USER and DB_PASSWORD in the GitHub Secrets.' : 'The database is busy. Refresh the page in a moment.');
+    }
     $db->exec("SET time_zone = '+05:30'");
     migrate($db);
     return $db;
@@ -43,8 +47,10 @@ function q(string $sql, array $args = []): PDOStatement { $s = db()->prepare($sq
 
 function migrate(PDO $db): void
 {
+    $done = DATA_DIR . '/schema-1-' . md5(databaseSettings()['name']);      // spares a slow question to the database on every page
+    if (is_file($done)) return;
     $has = $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'catalogue_settings'")->fetchColumn();
-    if ($has) return;
+    if ($has) { @touch($done); return; }
     $db->exec('CREATE TABLE IF NOT EXISTS ' . PICTURES . ' (
         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file_name VARCHAR(150) NOT NULL, taken_at DATETIME NOT NULL,
         file_path VARCHAR(255) NOT NULL, mime VARCHAR(40) NOT NULL, width INT UNSIGNED NOT NULL, height INT UNSIGNED NOT NULL,
@@ -70,27 +76,3 @@ function categories(): array
 function category(int $id): ?array { return q('SELECT id, name FROM catalogue_categories WHERE id = ?', [$id])->fetch() ?: null; }
 function pendingCount(): int { return (int)q('SELECT COUNT(*) FROM ' . PICTURES . ' WHERE category_id IS NULL AND deleted_at IS NULL')->fetchColumn(); }
 function company(): array { return q('SELECT * FROM catalogue_company WHERE id = 1')->fetch() ?: ['name' => '', 'mobile' => '', 'has_logo' => 0]; }
-
-/** Path of a smaller JPEG copy ("thumb" for the screen, "print" for the PDF), made when first needed. Null if the picture can't be read. */
-function smaller(array $p, string $kind): ?string
-{
-    $file = fn(string $k) => DATA_DIR . "/$k/" . $p['id'] . '.jpg';
-    if (is_file($file($kind))) return $file($kind);
-    $src = DATA_DIR . '/' . $p['file_path'];
-    if (!is_file($src)) return null;
-    @ini_set('memory_limit', '768M');
-    $im = @imagecreatefromstring((string)file_get_contents($src));
-    if (!$im) return null;
-    foreach (['print' => [1000, 84], 'thumb' => [420, 80]] as $k => [$max, $quality]) {      // both at once: the picture is open already
-        $w = imagesx($im); $h = imagesy($im); $r = min(1, $max / max($w, $h));
-        $nw = max(1, (int)round($w * $r)); $nh = max(1, (int)round($h * $r));
-        $out = imagecreatetruecolor($nw, $nh);
-        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-        imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
-        if (!is_dir(DATA_DIR . "/$k")) @mkdir(DATA_DIR . "/$k", 0755, true);
-        $temp = tempnam(DATA_DIR . "/$k", 'tmp');
-        imagejpeg($out, $temp, $quality); chmod($temp, 0644); rename($temp, $file($k));
-        $im = $out;
-    }
-    return is_file($file($kind)) ? $file($kind) : null;
-}

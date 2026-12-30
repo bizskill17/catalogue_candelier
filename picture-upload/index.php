@@ -2,6 +2,7 @@
 // Receives pictures from ChandelierUploader.exe. Plain-text answers; a good one starts with "OK".
 declare(strict_types=1);
 require __DIR__ . '/common.php';
+require __DIR__ . '/../lib/pictures.php';
 header('Content-Type: text/plain; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -55,6 +56,9 @@ try {
         throw new RuntimeException('Cannot save the picture');
     $q = $db->prepare('INSERT INTO ' . TABLE . ' (file_name, taken_at, file_path, mime, width, height, size_bytes, sha256) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE file_name = file_name');
     $q->execute([$name, $taken->format('Y-m-d H:i:s'), $folder . '/' . $name, $info['mime'], $info[0], $info[1], strlen($data), $sha]);
+    $id = (int)$db->lastInsertId();
+    $db = $q = null;      // the connection is free for others while the small copies are made
+    if ($id) try { smaller(['id' => $id, 'file_path' => $folder . '/' . $name], 'thumb'); publishThumb($id); } catch (Throwable $e) { error_log('picture-upload: ' . $e->getMessage()); }
     echo "OK\nresult=saved\n";
 } catch (Throwable $e) {
     error_log('picture-upload: ' . $e->getMessage());

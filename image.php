@@ -11,6 +11,7 @@ else {
     $p = q('SELECT id, file_path, mime FROM ' . PICTURES . ' WHERE id = ? AND deleted_at IS NULL', [(int)($_GET['id'] ?? 0)])->fetch();
     if (!$p) fail(404, 'No such picture.');
     $file = isset($_GET['full']) ? null : smaller($p, 'thumb'); $mime = 'image/jpeg';
+    if ($file) publishThumb((int)$p['id']);
     if (!$file) { $file = DATA_DIR . '/' . $p['file_path']; $mime = $p['mime']; }
 }
 if (!is_file($file)) fail(404, 'No such picture.');

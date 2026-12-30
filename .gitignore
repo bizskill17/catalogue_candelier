@@ -2,5 +2,6 @@ picture-upload-data/
 config.php
 lib/secret.php
 lib/site.php
+thumbs/
 *.exe
 *.log
