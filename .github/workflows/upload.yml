@@ -1,0 +1,46 @@
+name: Upload to Hostinger
+# One upload from one fresh machine. deploy.yml calls it again (a new machine) when Hostinger does not answer.
+on:
+  workflow_call:
+    inputs:
+      last:
+        type: boolean
+        default: false
+    outputs:
+      ok:
+        value: ${{ jobs.upload.outputs.ok }}
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ok: ${{ steps.ftp.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the website files
+        env:
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          mkdir deploy
+          cp -r .htaccess *.php lib assets picture-upload deploy/
+          python3 .github/write-secret.py deploy/lib/secret.php
+      - name: Upload to Hostinger
+        id: ftp
+        continue-on-error: ${{ !inputs.last }}
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          timeout: 20000
+          local-dir: ./deploy/
+          server-dir: ./
+          state-name: .deploy-state.json
+          dangerous-clean-slate: false
