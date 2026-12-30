@@ -19,6 +19,32 @@
   });
   $$('form[data-ask]').forEach(function (f) { f.addEventListener('submit', function (ev) { if (!confirm(f.dataset.ask)) ev.preventDefault(); }); });
 
+  /* Short message at the bottom of the screen */
+  var note = document.createElement('p'), hide = 0; note.className = 'toast'; note.hidden = true; note.setAttribute('role', 'status'); document.body.append(note);
+  function tell(text, bad, stay) { note.textContent = text; note.classList.toggle('bad', !!bad); note.hidden = false; clearTimeout(hide); if (!stay) hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); }
+
+  /* Share a PDF: the phone or Windows shows its own list (WhatsApp, email ...) */
+  var ready = null, busy = false;
+  function keep(file, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); tell(text + ' The PDF is downloaded, so attach it in WhatsApp or email.', true); }
+  function send(file, href) {
+    if (!navigator.canShare || !navigator.canShare({ files: [file] })) { keep(file, 'This browser cannot share files.'); return; }
+    var again = ready && ready.href === href; ready = null;
+    navigator.share({ files: [file], title: file.name.replace(/\.pdf$/, '') }).then(function () { note.hidden = true; }, function (err) {
+      if (err.name === 'AbortError') note.hidden = true;
+      else if (err.name === 'NotAllowedError' && !again) { ready = { href: href, file: file }; tell('The PDF is ready. Click Share again.', false, true); }      // it took too long for the browser to connect it with the click
+      else keep(file, 'Sharing did not open.');
+    });
+  }
+  function share(href, title) {
+    if (busy) return;
+    if (ready && ready.href === href) { send(ready.file, href); return; }
+    busy = true; tell('Preparing the PDF...', false, true);
+    fetch(href).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.blob(); })
+      .then(function (d) { busy = false; send(new File([d], (title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' }), href); })
+      .catch(function () { busy = false; tell('The PDF could not be made. Refresh the page and try again.', true); });
+  }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-share]'); if (b) share(b.dataset.share, b.dataset.title); });
+
   /* Picture viewer: zoom with the buttons, the wheel, two fingers or a double click; drag to move */
   var V = null;
   function viewer() {
@@ -63,8 +89,6 @@
   /* Pending: each picture is saved by itself, and the page stays where it is */
   var P = $('#pending');
   if (P) {
-    var note = document.createElement('p'), hide = 0; note.className = 'toast'; note.hidden = true; note.setAttribute('role', 'status'); document.body.append(note);
-    var tell = function (text, bad) { note.textContent = text; note.classList.toggle('bad', !!bad); note.hidden = false; clearTimeout(hide); hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); };
     var full = function (f) { return f.elements.name.value.trim() !== '' && f.elements.category.value !== ''; };
     var mark = function (f) { $('.main', f).disabled = !full(f); };
     P.addEventListener('input', function (ev) { mark(ev.target.form); }); P.addEventListener('change', function (ev) { mark(ev.target.form); });
@@ -91,36 +115,22 @@
   /* Picture grid */
   var g = $('#grid'); if (!g) return;
   var boxes = $$('input[name="ids[]"]', g), all = $('#all'), problem = $('#problem');
-  var ready = null, busy = false;
   var picked = function () { return boxes.filter(function (b) { return b.checked; }); };
   function show() {
     var n = picked().length;
     $('#count').textContent = n + ' selected'; all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
     boxes.forEach(function (b) { b.closest('.card').classList.toggle('on', b.checked); }); problem.textContent = '';
-    $$('[data-pick]', g).forEach(function (b) { b.disabled = n === 0; }); ready = null;
+    $$('[data-pick]', g).forEach(function (b) { b.disabled = n === 0; });
   }
   all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); show(); });
   g.addEventListener('change', function (ev) { if (boxes.includes(ev.target)) show(); });
   /* Download and Share: one PDF of the selected pictures */
   var pdf = function () { return g.dataset.pdf + '&ids=' + picked().map(function (b) { return b.value; }).join(','); };
-  function save(file) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
-  function send(file) {
-    if (!navigator.canShare || !navigator.canShare({ files: [file] })) { save(file); problem.textContent = 'This browser cannot share files. The PDF is downloaded, so attach it in WhatsApp or email.'; return; }
-    navigator.share({ files: [file], title: g.dataset.title }).then(function () { problem.textContent = ''; }, function (err) {
-      if (err.name === 'AbortError') { problem.textContent = ''; return; }
-      if (err.name === 'NotAllowedError' && !ready) { ready = file; problem.textContent = 'The PDF is ready. Click Share again.'; return; }      // it took too long for the browser to connect it with the click
-      ready = null; save(file); problem.textContent = 'Sharing did not open. The PDF is downloaded, so attach it in WhatsApp or email.';
-    });
-  }
   g.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-pick]'); if (!b || busy) return;
+    var b = ev.target.closest('[data-pick]'); if (!b) return;
     if (b.dataset.pick === 'download') location.href = pdf();
     if (b.dataset.pick !== 'share') return;
-    if (ready) { send(ready); return; }
-    busy = true; problem.textContent = 'Preparing the PDF...';
-    fetch(pdf()).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.blob(); })
-      .then(function (d) { busy = false; send(new File([d], (g.dataset.title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' })); })
-      .catch(function () { busy = false; problem.textContent = 'The PDF could not be made. Refresh the page and try again.'; });
+    share(pdf(), g.dataset.title);
   });
   g.addEventListener('submit', function (ev) {          // only Delete sends this form
     var n = picked().length;
