@@ -5,7 +5,8 @@ require __DIR__ . '/../picture-upload/common.php';
 require __DIR__ . '/pictures.php';
 date_default_timezone_set('Asia/Kolkata');
 const PICTURES = TABLE;
-const PAGE_SIZE = 60;
+/** Phones get 20 pictures on a page. */
+function perPage(int $computer): int { return str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'Mobi') ? 20 : $computer; }
 
 header('Cache-Control: private, no-store');
 header('X-LiteSpeed-Cache-Control: no-cache');

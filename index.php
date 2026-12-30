@@ -81,7 +81,7 @@ if ($page === 'pending') {
         q('UPDATE ' . PICTURES . ' SET updated_at = NOW(), updated_by = ? WHERE id = ?', [me()['id'], $id]);
         $answer('Saved in ' . implode(', ', array_column($in, 'name')) . '.');
     }
-    [$rows, $total, $at] = pictures(PENDING, []);
+    [$rows, $total, $at] = pictures(PENDING, [], perPage(60));
     $cats = categories();
     top('Pending', 'pending'); ?>
 <h1 class="said">Pending <small id="left"><?= counted($total) ?></small></h1>
@@ -97,7 +97,7 @@ if ($page === 'pending') {
 <a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="Pending"><?= icon('open') ?></a>
 <?php if (admin()): ?><button class="icon danger" name="do" value="delete" formnovalidate title="Delete" aria-label="Delete"><?= icon('delete') ?></button><?php endif ?></p></form>
 <?php endforeach ?></div>
-<?php pager($total, $at, fn($i) => url('pending', ['p' => $i])); endif;
+<?php pager($total, $at, fn($i) => url('pending', ['p' => $i]), perPage(60)); endif;
     bottom(); exit;
 }
 
@@ -134,7 +134,7 @@ if ($page === 'category') {
         }
         go($back);
     }
-    [$rows, $total, $at] = pictures(IN_CATEGORY, [$c['id']], 200);
+    [$rows, $total, $at] = pictures(IN_CATEGORY, [$c['id']], perPage(200));
     $cats = categories(); $in = [];
     foreach ($rows ? q('SELECT picture_id, category_id FROM catalogue_in_category WHERE picture_id IN (' . implode(',', array_column($rows, 'id')) . ')')->fetchAll() : [] as $x) $in[$x['picture_id']][] = (string)$x['category_id'];
     top($c['name'], 'categories'); ?>
@@ -150,7 +150,7 @@ if ($page === 'category') {
 <dialog id="edit"><form method="post"><h2>Edit category</h2><?= token() ?><input type="hidden" name="ids[]">
 <fieldset><legend>Category</legend><?= categoryTicks($cats) ?></fieldset>
 <span class="do"><button name="do" value="edit">Save</button><button name="do" value="pending" class="quiet" formnovalidate>Back to Pending</button><button type="button" class="quiet" data-close>Cancel</button></span></form></dialog>
-<?php pager($total, $at, fn($i) => url('category', ['id' => $c['id'], 'p' => $i]), 200); endif;
+<?php pager($total, $at, fn($i) => url('category', ['id' => $c['id'], 'p' => $i]), perPage(200)); endif;
     bottom(); exit;
 }
 

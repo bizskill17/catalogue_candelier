@@ -37,16 +37,22 @@ function icon(string $name): string
         'delete' => 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', 'save' => 'M5 13l4.500 4.500L19 7', 'edit' => 'M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4', 'open' => 'M2 12c2.500-4.500 6-7 10-7s7.500 2.500 10 7c-2.500 4.500-6 7-10 7s-7.500-2.500-10-7zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0'][$name];
     return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $d . '"/></svg>';
 }
-function pager(int $total, int $at, callable $link, int $size = PAGE_SIZE): void
+function pager(int $total, int $at, callable $link, int $size): void
 {
     $pages = (int)ceil($total / $size);
     if ($pages < 2) return;
     echo '<nav class="pager" aria-label="Pages">';
-    for ($i = 1; $i <= $pages; $i++) echo '<a href="' . e($link($i)) . '"' . ($i === $at ? ' aria-current="page"' : '') . '>' . $i . '</a>';
+    if ($at > 1) echo '<a href="' . e($link($at - 1)) . '" rel="prev">Previous</a>';
+    for ($i = 1, $last = 0; $i <= $pages; $i++) {
+        if ($i > 1 && $i < $pages && abs($i - $at) > 1) continue;      // first, last and the ones around this page
+        if ($i > $last + 1) echo '<span>...</span>';
+        echo '<a href="' . e($link($i)) . '"' . ($i === $at ? ' aria-current="page"' : '') . '>' . $i . '</a>'; $last = $i;
+    }
+    if ($at < $pages) echo '<a href="' . e($link($at + 1)) . '" rel="next">Next</a>';
     echo '</nav>';
 }
 /** One page of pictures: [rows, total, page number]. */
-function pictures(string $where, array $args, int $size = PAGE_SIZE): array
+function pictures(string $where, array $args, int $size): array
 {
     $total = (int)q('SELECT COUNT(*) FROM ' . PICTURES . " WHERE deleted_at IS NULL AND $where", $args)->fetchColumn();
     $at = max(1, min((int)($_GET['p'] ?? 1), max(1, (int)ceil($total / $size))));

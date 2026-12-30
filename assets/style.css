@@ -70,3 +70,4 @@ fieldset{display:flex;flex-direction:column;gap:6px;max-height:none;padding:8px}
 body:has(.login){background:#0f111b url(login.jpg) 30% 0/cover no-repeat fixed}body:has(.login) main{max-width:none;justify-items:end;padding:24px 11vw 24px 24px}.login{width:min(360px,100%);border:0;border-radius:14px;background:rgb(255 255 255/.96);box-shadow:0 24px 70px rgb(0 0 0/.55)}
 .firmhead{display:grid;justify-items:center;gap:10px;text-align:center}.firmhead img{max-width:180px;height:88px;object-fit:contain;border-radius:8px}
 @media(max-width:900px){body:has(.login){background-position:36% 0;background-attachment:scroll}body:has(.login) main{justify-items:center;align-items:end;padding:24px 16px 5vh;box-sizing:border-box;min-height:100dvh}}
+.pager{align-items:center}@media(pointer:coarse){.pager a{padding:10px 13px}}
