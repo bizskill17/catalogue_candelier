@@ -134,7 +134,7 @@ if ($page === 'category') {
 <p id="problem" class="problem" role="alert"></p></div>
 <div class="grid"><?php foreach ($rows as $p): ?>
 <div class="card"><label class="pic"><input type="checkbox" name="ids[]" value="<?= $p['id'] ?>" aria-label="Select <?= e($p['name']) ?>"><img loading="lazy" src="<?= e(thumbUrl((int)$p['id'])) ?>" alt="<?= e((string)$p['name'] !== '' ? $p['name'] : 'Picture') ?>"></label>
-<?php if ((string)$p['name'] !== ''): ?><b><?= e($p['name']) ?></b><?php endif ?><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
+<?php if ((string)$p['name'] !== ''): ?><b class="said"><?= e($p['name']) ?></b><?php endif ?><?php if ((string)$p['notes'] !== ''): ?><div class="notes"><?= nl2br(e($p['notes'])) ?></div><?php endif ?>
 <p><button type="button" class="icon" title="Edit" aria-label="Edit <?= e($p['name']) ?>" data-dialog="edit" data-set="<?= e(json_encode(['ids[]' => $p['id'], 'name' => $p['name'], 'notes' => $p['notes'], 'categories[]' => $in[$p['id']] ?? []])) ?>"><?= icon('edit') ?></button><a class="icon" title="Open" aria-label="Open" href="image.php?id=<?= $p['id'] ?>&amp;full" target="_blank" rel="noopener" data-view="<?= e((string)$p['name'] !== '' ? $p['name'] : $p['file_name']) ?>"><?= icon('open') ?></a><button type="button" class="icon" title="Share" aria-label="Share <?= e($p['name']) ?>" data-share="image.php?id=<?= $p['id'] ?>&amp;full&amp;download" data-title="<?= e($p['name']) ?>"><?= icon('share') ?></button></p></div>
 <?php endforeach ?></div></form>
 <dialog id="edit"><form method="post"><h2>Edit picture</h2><?= token() ?><input type="hidden" name="ids[]">
