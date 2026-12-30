@@ -120,10 +120,8 @@ if ($page === 'category') {
     [$rows, $total, $at] = pictures('category_id = ?', [$c['id']], 200);
     $cats = categories();
     top($c['name'], 'categories'); ?>
-<p class="crumb"><a href="<?= e(url('categories')) ?>">Category Wise</a></p>
-<div class="head"><h1><?= e($c['name']) ?> <small><?= counted($total) ?></small></h1></div>
-<?php if (!$rows): ?><p class="empty">No pictures in this category.</p><?php else: ?>
-<form method="post" id="grid" data-pdf="pdf.php?id=<?= $c['id'] ?>" data-title="<?= e($c['name']) ?>"><?= token() ?><div class="bar slim">
+<?php $head = '<h1>' . e($c['name']) . ' <small>' . counted($total) . '</small></h1>'; if (!$rows): echo $head; ?><p class="empty">No pictures in this category.</p><?php else: ?>
+<form method="post" id="grid" data-pdf="pdf.php?id=<?= $c['id'] ?>" data-title="<?= e($c['name']) ?>"><?= token() ?><div class="bar slim"><?= $head ?>
 <label class="all"><input type="checkbox" id="all"> Select All</label><output id="count">0 selected</output>
 <span class="do right"><button type="button" class="icon main" data-pick="download" title="Download PDF" aria-label="Download PDF" disabled><?= icon('download') ?></button><button type="button" class="icon" data-pick="share" title="Share" aria-label="Share" disabled><?= icon('share') ?></button><?php if (admin()): ?><button name="do" value="delete" class="icon danger" data-pick="delete" title="Delete" aria-label="Delete" disabled><?= icon('delete') ?></button><?php endif ?></span>
 <p id="problem" class="problem" role="alert"></p></div>

@@ -44,3 +44,5 @@ td.acts>*{vertical-align:middle}td.acts>.icon{display:inline-grid}
 #pending .icon{flex:1;width:auto;height:30px;border-radius:6px;background:#e8f0fe;color:#1a56c4;border-color:#b5cbf5}#pending .icon svg{width:17px;height:17px}#pending .icon:hover{border-color:currentColor}
 #pending .icon.main{background:#e3f4e8;color:#15703a;border-color:#a5d6b5}#pending .icon.main:enabled{background:#15803d;color:#fff;border-color:#15803d}#pending .icon.main:disabled{opacity:.65}#pending .icon.danger{background:#fdeceb;color:var(--red);border-color:#f0b8b3}
 @media(pointer:coarse){#pending :is(input[name=name],select){height:40px;font-size:16px}#pending .icon{height:40px}}
+.bar.slim{padding:6px 12px;gap:6px 18px;margin-bottom:12px}.bar h1{margin:0;font-size:18px}.bar h1 small{font-size:14px}.bar.slim .all,.bar.slim output{font-size:14px}.bar .icon{width:36px;height:32px;border-radius:6px}.bar .icon svg{width:18px;height:18px}.bar .do{gap:6px}.bar .problem:empty{display:none}
+@media(pointer:coarse){.bar .icon{width:44px;height:40px}}
