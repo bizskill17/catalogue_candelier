@@ -1,10 +1,10 @@
 <?php
-// Pictures for signed-in users only.
+// Pictures for signed-in users only. The company logo is also on the login page.
 declare(strict_types=1);
 require __DIR__ . '/lib/app.php';
 require __DIR__ . '/lib/auth.php';
 startSession();
-if (!me()) fail(403, 'Log in first.');
+if (!isset($_GET['logo']) && !me()) fail(403, 'Log in first.');
 session_write_close();
 if (isset($_GET['logo'])) { $file = DATA_DIR . '/logo.png'; $mime = 'image/png'; }
 else {

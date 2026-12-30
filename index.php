@@ -20,8 +20,9 @@ if ($page === 'login') {
         elseif (!password_verify($typed, $user['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuW1pZ2v0m0eJm8Zy0o3F4x9qk0nq3r2S') || !$user || !$user['active']) { wrongTry($u); $bad = 'Username or password is not correct.'; }
         else { signIn($user); go(url('pending')); }
     }
+    [$firm, $logo] = firm();
     top('Log in'); ?>
-<form method="post" class="box"><img src="assets/icon.svg" alt="" width="56" height="56"><h1>Chandelier Catalogue</h1>
+<form method="post" class="box login"><div class="firmhead"><img src="<?= $logo ?: 'assets/icon.svg' ?>" alt=""><h1><?= e($firm) ?></h1></div>
 <?php if ($bad !== ''): ?><p class="flash bad" role="alert"><?= e($bad) ?></p><?php endif ?><?= token() ?>
 <label>Username<input name="username" required autofocus autocapitalize="none" autocomplete="username" value="<?= e($u) ?>"></label>
 <label>Password<input type="password" name="pw" required autocomplete="current-password"></label><button>Log in</button></form>
