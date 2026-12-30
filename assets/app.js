@@ -39,23 +39,24 @@
   var note = document.createElement('p'), hide = 0; note.className = 'toast'; note.hidden = true; note.setAttribute('role', 'status'); document.body.append(note);
   function tell(text, bad, stay) { note.textContent = text; note.classList.toggle('bad', !!bad); note.classList.toggle('spin', busy); note.hidden = false; clearTimeout(hide); if (!stay) hide = setTimeout(function () { note.hidden = true; }, bad ? 8000 : 3000); }
 
-  /* Share a PDF: the phone or Windows shows its own list (WhatsApp, email ...) */
+  /* Share a PDF or one picture: the phone or Windows shows its own list (WhatsApp, email ...) */
   var ready = null, busy = false;
-  function keep(file, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); tell(text + ' The PDF is downloaded, so attach it in WhatsApp or email.', true); }
+  function kind(href) { return href.indexOf('pdf.php') === 0 ? 'PDF' : 'picture'; }
+  function keep(file, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); tell(text + ' The ' + (file.type === 'application/pdf' ? 'PDF' : 'picture') + ' is downloaded, so attach it in WhatsApp or email.', true); }
   function send(file, href) {
     if (!navigator.canShare || !navigator.canShare({ files: [file] })) { keep(file, 'This browser cannot share files.'); return; }
     var again = ready && ready.href === href; ready = null;
-    navigator.share({ files: [file], title: file.name.replace(/\.pdf$/, '') }).then(function () { note.hidden = true; }, function (err) {
+    navigator.share({ files: [file], title: file.name.replace(/\.[a-z]+$/, '') }).then(function () { note.hidden = true; }, function (err) {
       if (err.name === 'AbortError') note.hidden = true;
-      else if (err.name === 'NotAllowedError' && !again) { ready = { href: href, file: file }; tell('The PDF is ready. Click Share again.', false, true); }      // it took too long for the browser to connect it with the click
+      else if (err.name === 'NotAllowedError' && !again) { ready = { href: href, file: file }; tell('The ' + kind(href) + ' is ready. Click Share again.', false, true); }      // it took too long for the browser to connect it with the click
       else keep(file, 'Sharing did not open.');
     });
   }
   function get(href, b, done) {
-    busy = true; spin(b); tell('Preparing the PDF...', false, true);
+    busy = true; spin(b); tell('Preparing the ' + kind(href) + '...', false, true);
     fetch(href).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.blob().then(function (d) { return [d, (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1]]; }); })
       .then(function (x) { busy = false; stop(b); done(x[0], x[1]); })
-      .catch(function () { busy = false; stop(b); tell('The PDF could not be made. Refresh the page and try again.', true); });
+      .catch(function () { busy = false; stop(b); tell(kind(href) === 'PDF' ? 'The PDF could not be made. Refresh the page and try again.' : 'The picture could not be opened. Refresh the page and try again.', true); });
   }
   function download(href, b) {
     if (busy) return;
@@ -64,7 +65,7 @@
   function share(href, title, b) {
     if (busy) return;
     if (ready && ready.href === href) { send(ready.file, href); return; }
-    get(href, b, function (d) { send(new File([d], (title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: 'application/pdf' }), href); });
+    get(href, b, function (d, name) { send(new File([d], name || (title.replace(/[^A-Za-z0-9_-]+/g, ' ').trim() || 'Catalogue') + '.pdf', { type: d.type || 'application/pdf' }), href); });
   }
   document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-share]'); if (b) share(b.dataset.share, b.dataset.title, b); });
   document.addEventListener('click', function (ev) { var a = ev.target.closest('a[href^="pdf.php"]'); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); download(a.getAttribute('href'), a); });
