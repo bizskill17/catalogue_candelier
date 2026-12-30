@@ -1,4 +1,4 @@
-name: Upload to Hostinger
+name: Upload Chandelier Catalogue
 # One upload from one fresh machine. deploy.yml calls it again (a new machine) when Hostinger does not answer.
 on:
   workflow_call:

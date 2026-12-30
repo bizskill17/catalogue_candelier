@@ -1,4 +1,4 @@
-name: Deploy to Hostinger
+name: Deploy Chandelier Catalogue
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hostinger
+  group: chandelier-catalogue
   cancel-in-progress: false
 jobs:
   check:
@@ -29,6 +29,13 @@ jobs:
         run: |
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           [ "$READY" = true ] || echo "::warning::Not uploaded. Add FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, DB_NAME, DB_USER and DB_PASSWORD in Settings > Secrets and variables > Actions."
+      - name: Check the FTP login
+        if: steps.s.outputs.ready == 'true'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python3 .github/check-ftp.py
   first-try:
     needs: check
     if: needs.check.outputs.ready == 'true'
