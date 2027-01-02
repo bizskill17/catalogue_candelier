@@ -17,7 +17,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Chandelier Image Downloader")]
 [assembly: AssemblyProduct("Chandelier Image Downloader")]
-[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyVersion("1.0.6.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.5", FrameworkDisplayName = ".NET Framework 4.5")]
 
 static class Config
@@ -37,7 +37,8 @@ static class Config
     public const int MaxBytes = 30 * 1024 * 1024;
     public const int PagesPerSearch = 5;                   // result pages looked at per search, per source
     public const int MaxPage = 25;                         // then start again from the first page
-    public const int MaxDownloadsPerSearch = 25;
+    public const int MaxDownloadsPerSearch = 60;
+    public const int ImagesPerSearch = 10;                 // new pictures saved each minute, all of one type
 }
 
 class StoppedException : Exception { }
@@ -111,23 +112,24 @@ class Store
 
 class SaveResult { public string Path, Source, Size, Words; public DateTime Time; }
 
-/// One search: finds and saves at most one new image. Runs on a background thread.
+/// One search: finds and saves up to ten new images of one type. Runs on a background thread.
 class Engine
 {
     const string Agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ChandelierDownloader/1.0";
     readonly Store store;
     readonly Action<string> status;
     readonly Func<bool> stopped;
-    int downloads;
+    readonly Action<SaveResult, int> saved;
+    int downloads, count;
     bool anyResults;
 
-    public Engine(Store store, Action<string> status, Func<bool> stopped)
-    { this.store = store; this.status = status; this.stopped = stopped; }
+    public Engine(Store store, Action<string> status, Action<SaveResult, int> saved, Func<bool> stopped)
+    { this.store = store; this.status = status; this.saved = saved; this.stopped = stopped; }
 
     void Check() { if (stopped()) throw new StoppedException(); }
 
-    /// Returns the saved image, or null with a message explaining why nothing was saved.
-    public SaveResult Run(string words, string folder, out string message)
+    /// Returns how many images were saved; if none, the message explains why.
+    public int Run(string words, string folder, out string message)
     {
         PrepareFolder(folder);
         List<string> down = new List<string>();
@@ -135,17 +137,19 @@ class Engine
         {
             Check();
             bool available;
-            SaveResult r = TrySource(source, words, folder, out available);
-            if (r != null) { message = null; return r; }
+            TrySource(source, words, folder, out available);
+            if (count >= Config.ImagesPerSearch) break;
             if (!available) down.Add(source);
         }
+        message = null;
+        if (count > 0) return count;
         if (down.Count == 2)
             message = "Neither Google Images nor Bing Images is available. Check the internet connection.";
         else if (!anyResults)
             message = "No pictures found for these search words.";
         else
             message = "No new Full HD picture found this time.";
-        return null;
+        return 0;
     }
 
     static void PrepareFolder(string folder)
@@ -165,7 +169,7 @@ class Engine
         }
     }
 
-    SaveResult TrySource(string source, string words, string folder, out bool available)
+    void TrySource(string source, string words, string folder, out bool available)
     {
         available = false;
         downloads = 0;
@@ -178,12 +182,12 @@ class Engine
             status(words + ": searching " + source + "...");
             List<string> links;
             try { links = source == "Google" ? Google(words, page) : Bing(words, page); }
-            catch (WebException) { Check(); return null; }
-            catch (IOException) { Check(); return null; }
+            catch (WebException) { Check(); return; }
+            catch (IOException) { Check(); return; }
 
             if (links.Count == 0)
             {
-                if (page == 0) return null;      // blocked, or nothing for these words
+                if (page == 0) return;      // blocked, or nothing for these words
                 page = 0;                         // end of results: go back to the start
                 store.SetPage(key, 0);
                 continue;
@@ -194,15 +198,15 @@ class Engine
             {
                 if (store.Urls.Contains(url) || !seen.Add(url)) continue;
                 Check();
-                if (downloads++ >= Config.MaxDownloadsPerSearch) return null;
-                status(words + ": downloading from " + source + " result...");
+                if (downloads++ >= Config.MaxDownloadsPerSearch) return;
+                status(words + ": downloading " + (count + 1) + " of " + Config.ImagesPerSearch + " (" + source + ")...");
                 SaveResult r = TryImage(url, words, folder);
-                if (r != null) { r.Source = source; r.Words = words; return r; }
+                if (r != null) { r.Source = source; r.Words = words; saved(r, ++count); if (count >= Config.ImagesPerSearch) return; }
             }
             page = page + 1 >= Config.MaxPage ? 0 : page + 1;
             store.SetPage(key, page);
         }
-        return null;
+        return;
     }
 
     static List<string> Bing(string words, int page)
@@ -375,7 +379,7 @@ class MainForm : Form
         Caption("Search Words", 19);
         Place(words, 120, 16, 384, 152); words.Multiline = true; words.AcceptsReturn = true; words.WordWrap = false; words.ScrollBars = ScrollBars.Vertical;
         words.Text = store.Words.Replace("\n", "\r\n"); words.MaxLength = 4000;
-        Label hint = new Label { Text = "One per line, used in turn", ForeColor = SystemColors.GrayText }; Place(hint, 16, 40, 98, 40);
+        Label hint = new Label { Text = "One per line, 10 pictures each", ForeColor = SystemColors.GrayText }; Place(hint, 16, 40, 98, 40);
         Caption("Save Folder", 191);
         Place(folder, 120, 188, 296, 23); folder.Text = store.Folder;
         Place(browse, 424, 187, 80, 25); browse.Text = "Browse...";
@@ -506,36 +510,38 @@ class MainForm : Form
         store.SetTurn((store.Turn + 1) % all.Length);
         Thread t = new Thread(delegate ()
         {
-            SaveResult r = null;
+            int n = 0;
             string msg = null;
             try
             {
                 Engine e = new Engine(store,
                     s => OnUi(delegate { if (mine == session) SetStatus(s, false); }),
+                    (r, k) => OnUi(delegate { Saved(r); }),
                     () => Volatile.Read(ref session) != mine);
-                r = e.Run(w, f, out msg);
+                n = e.Run(w, f, out msg);
             }
             catch (StoppedException) { }
             catch (FolderException e) { msg = e.Message; }
             catch (Exception e) { msg = "Unable to download: " + e.Message; }
-            OnUi(delegate { Done(mine, w, r, msg); });
+            OnUi(delegate { Done(mine, w, n, msg); });
         });
         t.IsBackground = true;
         t.Start();
     }
 
-    void Done(int mine, string w, SaveResult r, string msg)
+    void Saved(SaveResult r)
+    {
+        total.Text = store.Hashes.Count.ToString();
+        last.Text = Path.GetFileName(r.Path) + Environment.NewLine + r.Time.ToString("dd MMM yyyy, hh:mm:ss tt") + Environment.NewLine + r.Size + " pixels";
+        ShowThumb(r.Path);
+    }
+
+    void Done(int mine, string w, int n, string msg)
     {
         busy = false;
-        if (r != null)
-        {
-            total.Text = store.Hashes.Count.ToString();
-            last.Text = Path.GetFileName(r.Path) + Environment.NewLine + r.Time.ToString("dd MMM yyyy, hh:mm:ss tt") + Environment.NewLine + r.Size + " pixels";
-            ShowThumb(r.Path);
-        }
         if (mine != session) return;
-        if (r != null) SetStatus("Saved: " + r.Words + " (from " + r.Source + ")", false);
-        else if (msg != null) SetStatus(w + ": " + msg, true);
+        if (msg != null) SetStatus(w + ": " + msg, true);
+        else if (n > 0) SetStatus("Saved " + n + (n == 1 ? " picture: " : " pictures: ") + w, false);
     }
 
     void ShowThumb(string path)
