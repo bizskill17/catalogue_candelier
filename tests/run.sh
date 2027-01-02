@@ -7,7 +7,7 @@ mariadb -e "DROP DATABASE IF EXISTS $DB; CREATE DATABASE $DB; CREATE OR REPLACE 
 cp -r *.php lib assets picture-upload "$R/public_html/"; rm -f "$R"/public_html/lib/{site,secret}.php
 secret() { DB_NAME=$DB DB_USER=$DB DB_PASSWORD=$1 python3 .github/write-secret.py "$R/public_html/lib/secret.php"; }
 secret local-test
-PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8090 -t "$R/public_html" >"$R/php.log" 2>&1 & P=$!
+PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8090 -t "$R/public_html" tests/router.php >"$R/php.log" 2>&1 & P=$!
 trap 'kill $P 2>/dev/null; pkill -f "127.0.0.1:8090" || true; rm -rf "$R"' EXIT
 sleep 1
 ROOT_DIR="$R" node tests/site.cjs

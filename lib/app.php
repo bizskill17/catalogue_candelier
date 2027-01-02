@@ -16,7 +16,7 @@ header('Referrer-Policy: same-origin');
 header('X-Robots-Tag: noindex, nofollow');
 
 function e(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
-function url(string $page, array $more = []): string { return 'index.php?' . http_build_query(['page' => $page] + $more); }
+function url(string $page, array $more = []): string { return $page . ($more ? '?' . http_build_query($more) : ''); }      // .htaccess gives it to index.php
 function go(string $to): never { header('Location: ' . $to, true, 303); exit; }
 function flash(string $text, bool $bad = false): void { $_SESSION['flash'] = [$text, $bad]; }
 function fail(int $code, string $text): never { http_response_code($code); header('Content-Type: text/plain; charset=utf-8'); exit($text); }

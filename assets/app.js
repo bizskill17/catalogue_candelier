@@ -53,7 +53,7 @@
   });
   window.addEventListener('click', function (ev) {
     var a = ev.target.closest && ev.target.closest('a[href]');
-    if (!a || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || a.target || !/\/(index\.php)?$/.test(a.pathname) || a.origin !== location.origin) return;
+    if (!a || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || a.target || !/\/[a-z-]*$/.test(a.pathname) || a.origin !== location.origin) return;
     clearTimeout(slow); slow = setTimeout(function () { load.hidden = false; }, 250);
   });
   window.addEventListener('pageshow', function () { clearTimeout(slow); load.hidden = true; $$('.busy').forEach(stop); $$('form[data-sent]').forEach(function (f) { delete f.dataset.sent; }); });

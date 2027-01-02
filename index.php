@@ -4,6 +4,9 @@ declare(strict_types=1);
 require __DIR__ . '/lib/app.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/view.php';
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && is_string($_GET['page'] ?? null) && preg_match('/^[a-z-]+$/', $_GET['page']) && str_ends_with((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/index.php')) {
+    $more = $_GET; unset($more['page']); go(url($_GET['page'], $more));      // old addresses and bookmarks
+}
 startSession();
 $page = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'pending';
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
