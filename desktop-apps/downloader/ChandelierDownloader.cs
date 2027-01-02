@@ -17,12 +17,13 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Chandelier Image Downloader")]
 [assembly: AssemblyProduct("Chandelier Image Downloader")]
-[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.5", FrameworkDisplayName = ".NET Framework 4.5")]
 
 static class Config
 {
-    public const string DefaultWords = "Chandelier";
+    public const string DefaultWords = "Staircase Chandelier\nDouble Height Lobby Chandelier\nSingle Height Lobby Chandelier\nDouble Height Dining Chandelier\n"
+        + "Single Height Dining Chandelier\nEntrance Foyer Chandelier\nBanquet Hall Chandelier\nLuxury Banquet Hall Chandelier";   // one search per line, used in turn
     public const string DefaultFolder = @"D:\Chandelier Pictures";
 #if TEST
     public const int IntervalSeconds = 15, RunSeconds = 40, GapSeconds = 20;
@@ -49,6 +50,7 @@ class Store
     public string Words = Config.DefaultWords, Folder = Config.DefaultFolder;
     public readonly HashSet<string> Hashes = new HashSet<string>();
     public readonly HashSet<string> Urls = new HashSet<string>();
+    public int Turn;                                 // which line of Words is next
     public double Used;                              // seconds already run in the current half hour
     public DateTime LastRun = DateTime.MinValue;     // when it last ran (UTC)
     readonly Dictionary<string, int> pages = new Dictionary<string, int>();
@@ -66,7 +68,8 @@ class Store
             int n; long ticks;
             if (p[0] == "H") Hashes.Add(p[1]);
             else if (p[0] == "U") Urls.Add(p[1]);
-            else if (p[0] == "W") Words = p[1];
+            else if (p[0] == "L") Words = string.Join("\n", p, 1, p.Length - 1);      // "W" was the single search of 1.0.4
+            else if (p[0] == "N" && int.TryParse(p[1], out n) && n >= 0) Turn = n;
             else if (p[0] == "F") Folder = p[1];
             else if (p[0] == "R" && p.Length > 2 && int.TryParse(p[1], out n) && long.TryParse(p[2], out ticks)
                 && ticks > 0 && ticks < DateTime.MaxValue.Ticks) { Used = n; LastRun = new DateTime(ticks, DateTimeKind.Utc); }
@@ -84,9 +87,10 @@ class Store
 
     public void SaveSettings(string words, string folder)
     {
-        if (words != Words) { Words = words; Add("W\t" + Clean(words)); }
+        if (words != Words) { Words = words; Add("L\t" + words.Replace("\n", "\t")); SetTurn(0); }
         if (folder != Folder) { Folder = folder; Add("F\t" + Clean(folder)); }
     }
+    public void SetTurn(int n) { if (Turn != n) { Turn = n; Add("N\t" + n); } }
     public void SaveRun(double used)
     {
         Used = used; LastRun = DateTime.UtcNow;
@@ -105,7 +109,7 @@ class Store
     }
 }
 
-class SaveResult { public string Path, Source, Size; public DateTime Time; }
+class SaveResult { public string Path, Source, Size, Words; public DateTime Time; }
 
 /// One search: finds and saves at most one new image. Runs on a background thread.
 class Engine
@@ -171,7 +175,7 @@ class Engine
         for (int i = 0; i < Config.PagesPerSearch; i++)
         {
             Check();
-            status("Searching " + source + " Images...");
+            status(words + ": searching " + source + "...");
             List<string> links;
             try { links = source == "Google" ? Google(words, page) : Bing(words, page); }
             catch (WebException) { Check(); return null; }
@@ -191,9 +195,9 @@ class Engine
                 if (store.Urls.Contains(url) || !seen.Add(url)) continue;
                 Check();
                 if (downloads++ >= Config.MaxDownloadsPerSearch) return null;
-                status("Downloading from " + source + " result...");
-                SaveResult r = TryImage(url, folder);
-                if (r != null) { r.Source = source; return r; }
+                status(words + ": downloading from " + source + " result...");
+                SaveResult r = TryImage(url, words, folder);
+                if (r != null) { r.Source = source; r.Words = words; return r; }
             }
             page = page + 1 >= Config.MaxPage ? 0 : page + 1;
             store.SetPage(key, page);
@@ -234,7 +238,15 @@ class Engine
             links.Add(url);
     }
 
-    SaveResult TryImage(string url, string folder)
+    /// The search words as the first part of the file name, with only what the Uploader accepts.
+    static string NamePart(string words)
+    {
+        string n = Regex.Replace(Regex.Replace(words, "[^A-Za-z0-9 -]+", " "), " +", " ").Trim();
+        if (n.Length > 60) n = n.Substring(0, 60).Trim();
+        return n == "" ? "Chandelier" : n;
+    }
+
+    SaveResult TryImage(string url, string words, string folder)
     {
         byte[] data;
         try { data = Get(url, "image/jpeg,image/png,image/*;q=0.8"); }
@@ -263,7 +275,7 @@ class Engine
 
         Check();
         DateTime now = DateTime.Now;
-        string stem = Path.Combine(folder, "Chandelier_" + now.ToString("yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture));
+        string stem = Path.Combine(folder, NamePart(words) + "_" + now.ToString("yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture));
         string path = stem + ext;
         for (int n = 2; File.Exists(path); n++) path = stem + "_" + n + ext;
         string part = path + ".part";
@@ -354,32 +366,34 @@ class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9f);
         Text = "Chandelier Image Downloader";
-        ClientSize = new Size(520, 318);
+        ClientSize = new Size(520, 458);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
         Caption("Search Words", 19);
-        Place(words, 120, 16, 384, 23); words.Text = store.Words; words.MaxLength = 200;
-        Caption("Save Folder", 51);
-        Place(folder, 120, 48, 296, 23); folder.Text = store.Folder;
-        Place(browse, 424, 47, 80, 25); browse.Text = "Browse...";
-        Place(start, 120, 84, 110, 32); start.Text = "Start";
-        Place(stop, 238, 84, 110, 32); stop.Text = "Stop"; stop.Enabled = false;
+        Place(words, 120, 16, 384, 152); words.Multiline = true; words.AcceptsReturn = true; words.WordWrap = false; words.ScrollBars = ScrollBars.Vertical;
+        words.Text = store.Words.Replace("\n", "\r\n"); words.MaxLength = 4000;
+        Label hint = new Label { Text = "One per line, used in turn", ForeColor = SystemColors.GrayText }; Place(hint, 16, 40, 98, 40);
+        Caption("Save Folder", 191);
+        Place(folder, 120, 188, 296, 23); folder.Text = store.Folder;
+        Place(browse, 424, 187, 80, 25); browse.Text = "Browse...";
+        Place(start, 120, 224, 110, 32); start.Text = "Start";
+        Place(stop, 238, 224, 110, 32); stop.Text = "Stop"; stop.Enabled = false;
 
         Label line = new Label { BorderStyle = BorderStyle.Fixed3D };
-        Place(line, 16, 130, 488, 2);
+        Place(line, 16, 270, 488, 2);
 
-        Caption("Status", 144);
-        Place(status, 120, 144, 384, 36); status.Text = "Stopped"; status.Font = new Font(Font, FontStyle.Bold);
-        Caption("Next search", 184);
-        Place(next, 120, 184, 240, 20); next.Text = "-";
-        Caption("Total images", 210);
-        Place(total, 120, 210, 240, 20); total.Text = store.Hashes.Count.ToString();
-        Caption("Last saved", 236);
-        Place(last, 120, 236, 250, 66); last.Text = "-";
-        Place(thumb, 384, 184, 120, 118);
+        Caption("Status", 284);
+        Place(status, 120, 284, 384, 36); status.Text = "Stopped"; status.Font = new Font(Font, FontStyle.Bold);
+        Caption("Next search", 324);
+        Place(next, 120, 324, 240, 20); next.Text = "-";
+        Caption("Total images", 350);
+        Place(total, 120, 350, 240, 20); total.Text = store.Hashes.Count.ToString();
+        Caption("Last saved", 376);
+        Place(last, 120, 376, 250, 66); last.Text = "-";
+        Place(thumb, 384, 324, 120, 118);
         thumb.SizeMode = PictureBoxSizeMode.Zoom; thumb.BorderStyle = BorderStyle.FixedSingle;
         ResumeLayout(false);
         PerformLayout();
@@ -393,6 +407,7 @@ class MainForm : Form
         waiting = store.Used >= Config.RunSeconds && DateTime.UtcNow < store.GapEnd;
         if (waiting) ShowGap();
         EnableInputs();
+        Shown += delegate { words.Select(0, 0); start.Select(); };      // so that a key press cannot wipe the list
         timer.Start();
     }
 
@@ -437,14 +452,21 @@ class MainForm : Form
         else if (running && !busy && DateTime.UtcNow >= nextRun) Search();
     }
 
+    static string[] Lines(string text)
+    {
+        List<string> l = new List<string>();
+        foreach (string x in text.Split('\n')) { string t = Regex.Replace(x, @"\s+", " ").Trim(); if (t != "" && !l.Contains(t)) l.Add(t); }
+        return l.ToArray();
+    }
+
     void StartRun()
     {
-        string w = words.Text.Trim(), f = folder.Text.Trim();
+        string w = string.Join("\n", Lines(words.Text)), f = folder.Text.Trim();
         if (w == "") { SetStatus("Enter the search words.", true); words.Focus(); return; }
         bool full;
         try { full = Path.IsPathRooted(f); } catch (ArgumentException) { full = false; }
         if (!full) { SetStatus("Choose a save folder.", true); folder.Focus(); return; }
-        words.Text = w; folder.Text = f;
+        words.Text = w.Replace("\n", "\r\n"); folder.Text = f;
         store.SaveSettings(w, f);
         // Stopped by hand less than 15 minutes ago: the same half hour goes on. Otherwise a new one begins.
         double used = DateTime.UtcNow < store.GapEnd ? store.Used : 0;
@@ -479,7 +501,9 @@ class MainForm : Form
         nextRun = DateTime.UtcNow.AddSeconds(Config.IntervalSeconds);
         store.SaveRun(UsedNow());     // so closing or a power cut does not reset the half hour
         next.Text = nextRun.ToLocalTime().ToString("hh:mm:ss tt") + "  (stops at " + Clock(runStart.AddSeconds(Config.RunSeconds)) + ")";
-        string w = words.Text, f = folder.Text;
+        string[] all = Lines(words.Text);
+        string w = all[store.Turn % all.Length], f = folder.Text;      // a different search each minute
+        store.SetTurn((store.Turn + 1) % all.Length);
         Thread t = new Thread(delegate ()
         {
             SaveResult r = null;
@@ -494,13 +518,13 @@ class MainForm : Form
             catch (StoppedException) { }
             catch (FolderException e) { msg = e.Message; }
             catch (Exception e) { msg = "Unable to download: " + e.Message; }
-            OnUi(delegate { Done(mine, r, msg); });
+            OnUi(delegate { Done(mine, w, r, msg); });
         });
         t.IsBackground = true;
         t.Start();
     }
 
-    void Done(int mine, SaveResult r, string msg)
+    void Done(int mine, string w, SaveResult r, string msg)
     {
         busy = false;
         if (r != null)
@@ -510,8 +534,8 @@ class MainForm : Form
             ShowThumb(r.Path);
         }
         if (mine != session) return;
-        if (r != null) SetStatus("Saved (from " + r.Source + ")", false);
-        else if (msg != null) SetStatus(msg, true);
+        if (r != null) SetStatus("Saved: " + r.Words + " (from " + r.Source + ")", false);
+        else if (msg != null) SetStatus(w + ": " + msg, true);
     }
 
     void ShowThumb(string path)
